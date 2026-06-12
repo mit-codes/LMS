@@ -1,0 +1,348 @@
+const asyncHandler = require("express-async-handler");
+const mongoose = require("mongoose");
+const Lead = require("../models/Lead");
+const User = require("../models/User");
+const Student = require("../models/Student");
+const Course = require("../models/Course");
+const Batch = require("../models/Batch");
+const FeeStructure = require("../models/FeeStructure");
+const Installment = require("../models/Installment");
+const { generateStudentId, generateAdmissionNo } = require("../utils/generateStudentId");
+const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+
+const getAllLeads = asyncHandler(async (req, res) => {
+  const { status, source, courseInterested, isConverted, search, dateFrom, dateTo, page = 1, limit = 20 } = req.query;
+  const filter = { status: { $ne: "Deleted" } };
+
+  if (status) filter.status = status;
+  if (source) filter.source = source;
+  if (courseInterested) filter.courseInterested = courseInterested;
+  if (isConverted !== undefined) filter.isConverted = isConverted === "true";
+
+  if (search) {
+    filter.$or = [
+      { name: { $regex: search, $options: "i" } },
+      { mobile: { $regex: search, $options: "i" } },
+    ];
+  }
+
+  if (dateFrom || dateTo) {
+    filter.createdAt = {};
+    if (dateFrom) filter.createdAt.$gte = new Date(dateFrom);
+    if (dateTo) filter.createdAt.$lte = new Date(dateTo);
+  }
+
+  const pageNum = parseInt(page);
+  const limitNum = parseInt(limit);
+  const skip = (pageNum - 1) * limitNum;
+
+  const total = await Lead.countDocuments(filter);
+  const leads = await Lead.find(filter)
+    .populate("courseInterested", "name")
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limitNum);
+
+  return listResponse(res, "Leads fetched successfully", leads, total, pageNum, limitNum);
+});
+
+const getLeadById = asyncHandler(async (req, res) => {
+  const lead = await Lead.findById(req.params.id)
+    .populate("courseInterested", "name totalFee")
+    .populate("convertedStudentId", "name studentId");
+
+  if (!lead || lead.status === "Deleted") {
+    return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+
+  return successResponse(res, "Lead fetched successfully", lead);
+});
+
+const createLead = asyncHandler(async (req, res) => {
+  const { name, mobile, source } = req.body;
+
+  if (!name || !mobile || !source) {
+    return errorResponse(res, "Name, mobile, and source are required", "VALIDATION_ERROR", 400);
+  }
+
+  // Check if mobile already exists in unconverted leads
+  const existingLead = await Lead.findOne({ mobile, isConverted: false, status: { $ne: "Deleted" } });
+  if (existingLead) {
+    return errorResponse(res, "A lead with this mobile number already exists", "DUPLICATE", 400);
+  }
+
+  // Check if mobile already exists in students
+  const existingStudent = await Student.findOne({ mobile });
+  if (existingStudent) {
+    return errorResponse(res, "A student with this mobile number already exists", "DUPLICATE", 400);
+  }
+
+  const lead = await Lead.create(req.body);
+
+  return successResponse(res, "Lead created successfully", lead, 201);
+});
+
+const updateLead = asyncHandler(async (req, res) => {
+  const { isConverted, convertedAt, convertedStudentId, ...updateData } = req.body;
+
+  const lead = await Lead.findByIdAndUpdate(req.params.id, updateData, {
+    new: true,
+    runValidators: true,
+  });
+
+  if (!lead || lead.status === "Deleted") {
+    return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+
+  return successResponse(res, "Lead updated successfully", lead);
+});
+
+const addFollowUp = asyncHandler(async (req, res) => {
+  const { date, notes, nextAction, conductedBy } = req.body;
+
+  if (!date || !notes) {
+    return errorResponse(res, "Date and notes are required", "VALIDATION_ERROR", 400);
+  }
+
+  const lead = await Lead.findById(req.params.id);
+
+  if (!lead || lead.status === "Deleted") {
+    return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+
+  if (lead.isConverted) {
+    return errorResponse(res, "Cannot add follow-up to a converted lead", "VALIDATION_ERROR", 400);
+  }
+
+  lead.followUps.push({ date, notes, nextAction, conductedBy });
+
+  if (nextAction) {
+    if (nextAction.toLowerCase().includes("follow")) {
+      lead.status = "Follow-up Pending";
+    } else if (nextAction.toLowerCase().includes("demo")) {
+      lead.status = "Demo Scheduled";
+    } else if (nextAction.toLowerCase().includes("interested")) {
+      lead.status = "Interested";
+    }
+  }
+
+  await lead.save();
+
+  return successResponse(res, "Follow-up added successfully", lead);
+});
+
+const schedulDemo = asyncHandler(async (req, res) => {
+  const { scheduledDate, scheduledTime, mode } = req.body;
+
+  if (!scheduledDate || !scheduledTime || !mode) {
+    return errorResponse(res, "Scheduled date, time, and mode are required", "VALIDATION_ERROR", 400);
+  }
+
+  const lead = await Lead.findById(req.params.id);
+
+  if (!lead || lead.status === "Deleted") {
+    return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+
+  lead.demo = { scheduledDate, scheduledTime, mode, attended: false };
+  lead.status = "Demo Scheduled";
+
+  await lead.save();
+
+  return successResponse(res, "Demo scheduled successfully", lead);
+});
+
+const markDemoAttended = asyncHandler(async (req, res) => {
+  const { attended } = req.body;
+
+  const lead = await Lead.findById(req.params.id);
+
+  if (!lead || lead.status === "Deleted") {
+    return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+
+  lead.demo.attended = attended;
+  lead.status = attended ? "Demo Attended" : "Contacted";
+
+  await lead.save();
+
+  return successResponse(res, "Demo status updated successfully", lead);
+});
+
+const convertLead = asyncHandler(async (req, res) => {
+  const {
+    name, dob, gender, mobile, whatsapp, email, address,
+    qualification, institution, passingYear,
+    parent, emergencyContact,
+    courseId, batchId,
+    totalFee, registrationFee, discount, discountReason, scholarship, netPayable,
+    installmentPlan,
+  } = req.body;
+
+  const lead = await Lead.findById(req.params.id);
+  if (!lead || lead.status === "Deleted") {
+    return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+  if (lead.isConverted) {
+    return errorResponse(res, "Lead is already converted", "VALIDATION_ERROR", 400);
+  }
+
+  const course = await Course.findById(courseId);
+  if (!course || course.status !== "Active") {
+    return errorResponse(res, "Invalid course", "VALIDATION_ERROR", 400);
+  }
+
+  const batch = await Batch.findById(batchId);
+  if (!batch) {
+    return errorResponse(res, "Invalid batch", "VALIDATION_ERROR", 400);
+  }
+
+  if (batch.courseId.toString() !== courseId) {
+    return errorResponse(res, "Batch does not belong to selected course", "VALIDATION_ERROR", 400);
+  }
+
+  if (batch.enrolledCount >= batch.maxCapacity) {
+    return errorResponse(res, "Selected batch is full", "VALIDATION_ERROR", 400);
+  }
+
+  if (!installmentPlan || installmentPlan.length < 1) {
+    return errorResponse(res, "At least one installment is required", "VALIDATION_ERROR", 400);
+  }
+
+  const installmentTotal = installmentPlan.reduce((sum, inst) => sum + inst.amount, 0);
+  if (Math.abs(installmentTotal - netPayable) > 1) {
+    return errorResponse(res, "Installment amounts must equal net payable amount", "VALIDATION_ERROR", 400);
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const newStudentId = await generateStudentId();
+    const newAdmissionNo = await generateAdmissionNo();
+
+    const defaultPassword = `Toptel@${mobile.slice(-4)}`;
+
+    const userDoc = await User.create(
+      [{
+        name,
+        email: email || `${newStudentId.toLowerCase()}@toptel.com`,
+        password: defaultPassword,
+        role: "student",
+      }],
+      { session }
+    );
+    const newUser = userDoc[0];
+
+    const studentDoc = await Student.create(
+      [{
+        studentId: newStudentId,
+        admissionNumber: newAdmissionNo,
+        userId: newUser._id,
+        leadId: lead._id,
+        name, dob, gender, mobile, whatsapp, email,
+        address, qualification, institution, passingYear,
+        parent, emergencyContact,
+        courseId, batchId,
+        enrollmentDate: new Date(),
+        status: "Active",
+      }],
+      { session }
+    );
+    const newStudent = studentDoc[0];
+
+    await User.findByIdAndUpdate(newUser._id, { studentRef: newStudent._id }, { session });
+
+    const feeDoc = await FeeStructure.create(
+      [{
+        studentId: newStudent._id,
+        courseId,
+        totalFee,
+        registrationFee: registrationFee || 0,
+        discount: discount || 0,
+        discountReason,
+        scholarship: scholarship || 0,
+        netPayable,
+        amountPaid: 0,
+        amountPending: netPayable,
+        totalInstallments: installmentPlan.length,
+      }],
+      { session }
+    );
+    const newFeeStructure = feeDoc[0];
+
+    const installmentDocs = installmentPlan.map((inst) => ({
+      feeStructureId: newFeeStructure._id,
+      studentId: newStudent._id,
+      installmentNumber: inst.installmentNumber,
+      amount: inst.amount,
+      dueDate: inst.dueDate,
+      status: "Pending",
+    }));
+    await Installment.insertMany(installmentDocs, { session });
+
+    await Batch.findByIdAndUpdate(batchId, { $inc: { enrolledCount: 1 } }, { session });
+
+    await Lead.findByIdAndUpdate(
+      req.params.id,
+      {
+        isConverted: true,
+        convertedAt: new Date(),
+        convertedStudentId: newStudent._id,
+        status: "Converted",
+      },
+      { session }
+    );
+
+    await session.commitTransaction();
+
+    return successResponse(
+      res,
+      "Lead converted to admission successfully",
+      {
+        student: { _id: newStudent._id, studentId: newStudentId, admissionNumber: newAdmissionNo, name },
+        loginCredentials: {
+          email: newUser.email,
+          password: defaultPassword,
+          note: "Share this with student — they should change on first login",
+        },
+      },
+      201
+    );
+  } catch (err) {
+    await session.abortTransaction();
+    throw err;
+  } finally {
+    session.endSession();
+  }
+});
+
+const deleteLead = asyncHandler(async (req, res) => {
+  const lead = await Lead.findById(req.params.id);
+
+  if (!lead) {
+    return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+
+  if (lead.isConverted) {
+    return errorResponse(res, "Cannot delete a converted lead — it is linked to a student record", "VALIDATION_ERROR", 400);
+  }
+
+  // Soft Delete
+  lead.status = "Deleted";
+  await lead.save();
+
+  return successResponse(res, "Lead deleted (archived) successfully");
+});
+
+module.exports = {
+  getAllLeads,
+  getLeadById,
+  createLead,
+  updateLead,
+  addFollowUp,
+  schedulDemo,
+  markDemoAttended,
+  convertLead,
+  deleteLead,
+};

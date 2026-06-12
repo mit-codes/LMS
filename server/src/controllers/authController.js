@@ -1,0 +1,141 @@
+const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
+const asyncHandler = require("express-async-handler");
+const User = require("../models/User");
+const { successResponse, errorResponse } = require("../utils/apiResponse");
+
+const generateToken = (userId, role, name) => {
+  return jwt.sign({ userId, role, name }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRE || "30d",
+  });
+};
+
+const loginUser = asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return errorResponse(res, "Please provide email and password", "VALIDATION_ERROR", 400);
+  }
+
+  const user = await User.findOne({ email: email.toLowerCase() }).select("+password");
+
+  if (!user) {
+    return errorResponse(res, "Invalid credentials", "AUTH_ERROR", 401);
+  }
+
+  if (!user.isActive) {
+    return errorResponse(res, "Account is deactivated", "ACCOUNT_DEACTIVATED", 403);
+  }
+
+  const isMatch = await user.comparePassword(password);
+
+  if (!isMatch) {
+    return errorResponse(res, "Invalid credentials", "AUTH_ERROR", 401);
+  }
+
+  await User.findByIdAndUpdate(user._id, { lastLogin: new Date() });
+
+  const token = generateToken(user._id, user.role, user.name);
+
+  return successResponse(res, "Login successful", {
+    token,
+    user: {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      studentRef: user.studentRef,
+    },
+  });
+});
+
+const getMe = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id)
+    .select("-password")
+    .populate("studentRef", "studentId admissionNumber status photo");
+
+  return successResponse(res, "User profile fetched", user);
+});
+
+const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+
+  if (!currentPassword || !newPassword) {
+    return errorResponse(res, "Please provide current and new password", "VALIDATION_ERROR", 400);
+  }
+
+  if (newPassword.length < 8) {
+    return errorResponse(res, "New password must be at least 8 characters", "VALIDATION_ERROR", 400);
+  }
+
+  const user = await User.findById(req.user._id).select("+password");
+
+  const isMatch = await user.comparePassword(currentPassword);
+
+  if (!isMatch) {
+    return errorResponse(res, "Current password is incorrect", "AUTH_ERROR", 401);
+  }
+
+  user.password = newPassword;
+  await user.save();
+
+  return successResponse(res, "Password changed successfully");
+});
+
+const forgotPassword = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return errorResponse(res, "Please provide your email address", "VALIDATION_ERROR", 400);
+  }
+
+  const user = await User.findOne({ email: email.toLowerCase() });
+
+  if (!user) {
+    return errorResponse(res, "If an account with that email exists, a reset link has been sent", "SUCCESS", 200);
+  }
+
+  const resetToken = crypto.randomBytes(32).toString("hex");
+  user.resetPasswordToken = crypto.createHash("sha256").update(resetToken).digest("hex");
+  user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
+  await user.save();
+
+  const resetUrl = `${process.env.CLIENT_URL || "http://localhost:3000"}/reset-password/${resetToken}`;
+
+  if (process.env.NODE_ENV === "development") {
+    console.log(`\n[DEV] Password reset link: ${resetUrl}\n`);
+  }
+
+  return successResponse(res, "If an account with that email exists, a reset link has been sent", {
+    ...(process.env.NODE_ENV === "development" && { resetToken, resetUrl }),
+  });
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+  const { token } = req.params;
+  const { password } = req.body;
+
+  if (!password || password.length < 8) {
+    return errorResponse(res, "Password must be at least 8 characters", "VALIDATION_ERROR", 400);
+  }
+
+  const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+
+  const user = await User.findOne({
+    resetPasswordToken: hashedToken,
+    resetPasswordExpire: { $gt: Date.now() },
+  });
+
+  if (!user) {
+    return errorResponse(res, "Invalid or expired reset token", "INVALID_TOKEN", 400);
+  }
+
+  user.password = password;
+  user.resetPasswordToken = undefined;
+  user.resetPasswordExpire = undefined;
+  await user.save();
+
+  return successResponse(res, "Password reset successful. You can now log in with your new password.");
+});
+
+module.exports = { loginUser, getMe, changePassword, forgotPassword, resetPassword };

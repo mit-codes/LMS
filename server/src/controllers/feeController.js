@@ -1,0 +1,307 @@
+const asyncHandler = require("express-async-handler");
+const FeeStructure = require("../models/FeeStructure");
+const Installment = require("../models/Installment");
+const Payment = require("../models/Payment");
+const Student = require("../models/Student");
+const Course = require("../models/Course");
+const { generateReceiptNo } = require("../utils/generateStudentId");
+const generateReceiptPDF = require("../utils/generateReceipt");
+const { cloudinary } = require("../config/cloudinary");
+const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+
+const getStudentFees = asyncHandler(async (req, res) => {
+  const studentId = req.user.role === "student" ? req.user.studentRef : req.params.studentId;
+
+  if (!studentId) {
+    return errorResponse(res, "Student ID is required", "VALIDATION_ERROR", 400);
+  }
+
+  const feeStructure = await FeeStructure.findOne({ studentId }).populate("courseId", "name totalFee");
+
+  if (!feeStructure) {
+    return errorResponse(res, "Fee record not found for this student", "NOT_FOUND", 404);
+  }
+
+  const installments = await Installment.find({ studentId }).sort("installmentNumber");
+  const payments = await Payment.find({ studentId }).sort("-paymentDate");
+
+  return successResponse(res, "Fee data fetched successfully", {
+    feeStructure,
+    installments,
+    payments,
+  });
+});
+
+const getPendingFees = asyncHandler(async (req, res) => {
+  const { page = 1, limit = 20 } = req.query;
+  const pageNum = parseInt(page);
+  const limitNum = parseInt(limit);
+  const skip = (pageNum - 1) * limitNum;
+
+  const filter = { status: "Pending" };
+  const total = await Installment.countDocuments(filter);
+
+  const installments = await Installment.find(filter)
+    .populate("studentId", "name studentId mobile batchId")
+    .populate({
+      path: "studentId",
+      populate: { path: "batchId", select: "name" },
+    })
+    .sort({ dueDate: 1 })
+    .skip(skip)
+    .limit(limitNum);
+
+  return listResponse(res, "Pending fees fetched successfully", installments, total, pageNum, limitNum);
+});
+
+const getOverdueFees = asyncHandler(async (req, res) => {
+  const { page = 1, limit = 20 } = req.query;
+  const pageNum = parseInt(page);
+  const limitNum = parseInt(limit);
+  const skip = (pageNum - 1) * limitNum;
+
+  const filter = { status: "Overdue" };
+  const total = await Installment.countDocuments(filter);
+
+  const installments = await Installment.find(filter)
+    .populate("studentId", "name studentId mobile batchId")
+    .populate({
+      path: "studentId",
+      populate: { path: "batchId", select: "name" },
+    })
+    .sort({ dueDate: 1 })
+    .skip(skip)
+    .limit(limitNum);
+
+  const now = new Date();
+  const installmentsWithOverdue = installments.map((inst) => {
+    const daysOverdue = Math.floor((now - inst.dueDate) / (1000 * 60 * 60 * 24));
+    return { ...inst.toObject(), daysOverdue };
+  });
+
+  installmentsWithOverdue.sort((a, b) => b.daysOverdue - a.daysOverdue);
+
+  return listResponse(res, "Overdue fees fetched successfully", installmentsWithOverdue, total, pageNum, limitNum);
+});
+
+const recordPayment = asyncHandler(async (req, res) => {
+  const { studentId, installmentId, amount, paymentDate, paymentMode, referenceNo, notes } = req.body;
+
+  if (!studentId || !installmentId || !amount || !paymentDate || !paymentMode) {
+    return errorResponse(res, "studentId, installmentId, amount, paymentDate, and paymentMode are required", "VALIDATION_ERROR", 400);
+  }
+
+  if (amount <= 0) {
+    return errorResponse(res, "Amount must be greater than zero", "VALIDATION_ERROR", 400);
+  }
+
+  const installment = await Installment.findById(installmentId);
+
+  if (!installment) {
+    return errorResponse(res, "Installment not found", "NOT_FOUND", 404);
+  }
+
+  if (installment.status === "Paid") {
+    return errorResponse(res, "This installment is already paid", "VALIDATION_ERROR", 400);
+  }
+
+  if (installment.studentId.toString() !== studentId) {
+    return errorResponse(res, "Installment does not belong to this student", "VALIDATION_ERROR", 400);
+  }
+
+  const receiptNo = await generateReceiptNo();
+  const student = await Student.findById(studentId).populate("courseId", "name");
+
+  // Generate and Upload Receipt before starting DB transaction to avoid long-running transactions
+  let receiptUrl = "";
+  try {
+    const pdfBuffer = await generateReceiptPDF({
+      receiptNo,
+      studentName: student.name,
+      studentId: student.studentId,
+      courseName: student.courseId.name,
+      amount,
+      paymentDate: new Date(paymentDate),
+      paymentMode,
+      referenceNo,
+      installmentNumber: installment.installmentNumber,
+    });
+
+    const uploadResult = await new Promise((resolve, reject) => {
+      cloudinary.uploader
+        .upload_stream(
+          { folder: "toptel-receipts", resource_type: "raw", format: "pdf", public_id: receiptNo },
+          (err, result) => {
+            if (err) reject(err);
+            else resolve(result);
+          }
+        )
+        .end(pdfBuffer);
+    });
+    receiptUrl = uploadResult.secure_url;
+  } catch (error) {
+    return errorResponse(res, "Failed to generate or upload receipt", "UPLOAD_ERROR", 500);
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const payment = await Payment.create(
+      [
+        {
+          studentId,
+          installmentId,
+          feeStructureId: installment.feeStructureId,
+          amount,
+          paymentDate: new Date(paymentDate),
+          paymentMode,
+          referenceNo,
+          receiptNo,
+          receiptUrl,
+          notes,
+          recordedBy: req.user.name,
+        },
+      ],
+      { session }
+    );
+
+    await Installment.findByIdAndUpdate(
+      installmentId,
+      { status: "Paid", paidAt: new Date() },
+      { session }
+    );
+
+    await FeeStructure.findByIdAndUpdate(
+      installment.feeStructureId,
+      { $inc: { amountPaid: amount, amountPending: -amount } },
+      { session }
+    );
+
+    await session.commitTransaction();
+    return successResponse(res, "Payment recorded successfully", { payment: payment[0], receiptUrl }, 201);
+  } catch (err) {
+    await session.abortTransaction();
+    throw err;
+  } finally {
+    session.endSession();
+  }
+});
+
+const downloadReceipt = asyncHandler(async (req, res) => {
+  const payment = await Payment.findById(req.params.id);
+
+  if (!payment) {
+    return errorResponse(res, "Payment not found", "NOT_FOUND", 404);
+  }
+
+  if (req.user.role === "student" && payment.studentId.toString() !== req.user.studentRef.toString()) {
+    return errorResponse(res, "Access denied", "AUTH_ERROR", 403);
+  }
+
+  if (payment.receiptUrl) {
+    return successResponse(res, "Receipt fetched successfully", { receiptUrl: payment.receiptUrl });
+  }
+
+  const student = await Student.findById(payment.studentId).populate("courseId", "name");
+  const installment = await Installment.findById(payment.installmentId);
+
+  const pdfBuffer = await generateReceiptPDF({
+    receiptNo: payment.receiptNo,
+    studentName: student.name,
+    studentId: student.studentId,
+    courseName: student.courseId.name,
+    amount: payment.amount,
+    paymentDate: payment.paymentDate,
+    paymentMode: payment.paymentMode,
+    referenceNo: payment.referenceNo,
+    installmentNumber: installment ? installment.installmentNumber : null,
+  });
+
+  const uploadResult = await new Promise((resolve, reject) => {
+    cloudinary.uploader
+      .upload_stream(
+        { folder: "toptel-receipts", resource_type: "raw", format: "pdf", public_id: payment.receiptNo },
+        (err, result) => {
+          if (err) reject(err);
+          else resolve(result);
+        }
+      )
+      .end(pdfBuffer);
+  });
+
+  await Payment.findByIdAndUpdate(payment._id, { receiptUrl: uploadResult.secure_url });
+
+  return successResponse(res, "Receipt fetched successfully", { receiptUrl: uploadResult.secure_url });
+});
+
+const getRevenueStats = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfYear = new Date(now.getFullYear(), 0, 1);
+
+  const [revenueToday, revenueThisMonth, revenueThisYear, totalCollected, pendingTotal, overdueTotal, monthlyBreakdown] =
+    await Promise.all([
+      Payment.aggregate([
+        { $match: { paymentDate: { $gte: startOfDay } } },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]),
+      Payment.aggregate([
+        { $match: { paymentDate: { $gte: startOfMonth } } },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]),
+      Payment.aggregate([
+        { $match: { paymentDate: { $gte: startOfYear } } },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]),
+      Payment.aggregate([
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]),
+      Installment.aggregate([
+        { $match: { status: "Pending" } },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]),
+      Installment.aggregate([
+        { $match: { status: "Overdue" } },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]),
+      Payment.aggregate([
+        { $match: { paymentDate: { $gte: new Date(now.getFullYear(), now.getMonth() - 5, 1) } } },
+        {
+          $group: {
+            _id: { month: { $month: "$paymentDate" }, year: { $year: "$paymentDate" } },
+            total: { $sum: "$amount" },
+          },
+        },
+        { $sort: { "_id.year": 1, "_id.month": 1 } },
+        {
+          $project: {
+            _id: 0,
+            month: "$_id.month",
+            year: "$_id.year",
+            total: 1,
+          },
+        },
+      ]),
+    ]);
+
+  return successResponse(res, "Revenue stats fetched", {
+    revenueToday: revenueToday[0]?.total || 0,
+    revenueThisMonth: revenueThisMonth[0]?.total || 0,
+    revenueThisYear: revenueThisYear[0]?.total || 0,
+    totalCollected: totalCollected[0]?.total || 0,
+    pendingTotal: pendingTotal[0]?.total || 0,
+    overdueTotal: overdueTotal[0]?.total || 0,
+    monthlyBreakdown,
+  });
+});
+
+module.exports = {
+  getStudentFees,
+  getPendingFees,
+  getOverdueFees,
+  recordPayment,
+  downloadReceipt,
+  getRevenueStats,
+};
