@@ -1,6 +1,6 @@
-const cloudinary = require("cloudinary").v2;
-const multer = require("multer");
-const { CloudinaryStorage } = require("multer-storage-cloudinary");
+import { v2 as cloudinary } from 'cloudinary';
+import multer from 'multer';
+import { CloudinaryStorage } from 'multer-storage-cloudinary';
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -17,6 +17,6 @@ const cloudinaryStorage = new CloudinaryStorage({
   },
 });
 
-const upload = multer({ storage: cloudinaryStorage });
+const upload = multer({ storage: cloudinaryStorage, limits: { fileSize: 5 * 1024 * 1024 } });
 
-module.exports = { cloudinary, upload };
+export { cloudinary, upload };

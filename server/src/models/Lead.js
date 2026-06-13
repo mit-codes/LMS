@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose  from 'mongoose';
 
 const followUpSchema = new mongoose.Schema({
   date: { type: Date, required: true },
@@ -50,4 +50,4 @@ leadSchema.index({ source: 1 });
 leadSchema.index({ isConverted: 1 });
 leadSchema.index({ createdAt: -1 });
 
-module.exports = mongoose.model("Lead", leadSchema);
+export default mongoose.model("Lead", leadSchema);

@@ -1,9 +1,9 @@
-const asyncHandler = require("express-async-handler");
-const Batch = require("../models/Batch");
-const Course = require("../models/Course");
-const Student = require("../models/Student");
-const Faculty = require("../models/Faculty");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import asyncHandler  from 'express-async-handler';
+import Batch  from '../models/Batch.js';
+import Course  from '../models/Course.js';
+import Student  from '../models/Student.js';
+import Faculty  from '../models/Faculty.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 
 const getAllBatches = asyncHandler(async (req, res) => {
   const { courseId, status, facultyId } = req.query;
@@ -77,7 +77,13 @@ const createBatch = asyncHandler(async (req, res) => {
 });
 
 const updateBatch = asyncHandler(async (req, res) => {
-  const batch = await Batch.findByIdAndUpdate(req.params.id, req.body, {
+  const allowedFields = ['name', 'startDate', 'endDate', 'timing', 'days', 'mode', 'maxCapacity', 'facultyId'];
+  const updateData = {};
+  allowedFields.forEach(f => {
+    if (req.body[f] !== undefined) updateData[f] = req.body[f];
+  });
+
+  const batch = await Batch.findByIdAndUpdate(req.params.id, updateData, {
     new: true,
     runValidators: true,
   });
@@ -108,7 +114,7 @@ const deleteBatch = asyncHandler(async (req, res) => {
   return successResponse(res, "Batch cancelled successfully");
 });
 
-module.exports = {
+export {
   getAllBatches,
   getBatchById,
   createBatch,

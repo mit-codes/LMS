@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose  from 'mongoose';
 
 const installmentSchema = new mongoose.Schema(
   {
@@ -18,4 +18,4 @@ installmentSchema.index({ status: 1 });
 installmentSchema.index({ dueDate: 1 });
 installmentSchema.index({ feeStructureId: 1 });
 
-module.exports = mongoose.model("Installment", installmentSchema);
+export default mongoose.model("Installment", installmentSchema);

@@ -1,13 +1,13 @@
-const express = require("express");
+import express  from 'express';
 const router = express.Router();
-const {
+import {
   getMyNotifications,
   getUnreadCount,
   markAsRead,
   markAllAsRead,
   deleteNotification,
-} = require("../controllers/notificationController");
-const { protect } = require("../middleware/authMiddleware");
+}  from '../controllers/notificationController.js';
+import { protect }  from '../middleware/authMiddleware.js';
 
 router.use(protect);
 
@@ -17,4 +17,4 @@ router.patch("/:id/read", markAsRead);
 router.patch("/read-all", markAllAsRead);
 router.delete("/:id", deleteNotification);
 
-module.exports = router;
+export default router;

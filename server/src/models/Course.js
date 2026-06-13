@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose  from 'mongoose';
 
 const courseSchema = new mongoose.Schema(
   {
@@ -29,6 +29,6 @@ courseSchema.pre("save", function (next) {
 });
 
 courseSchema.index({ status: 1 });
-courseSchema.index({ slug: 1 }, { unique: true });
 
-module.exports = mongoose.model("Course", courseSchema);
+
+export default mongoose.model("Course", courseSchema);

@@ -1,7 +1,7 @@
-const asyncHandler = require("express-async-handler");
-const Faculty = require("../models/Faculty");
-const Batch = require("../models/Batch");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import asyncHandler  from 'express-async-handler';
+import Faculty  from '../models/Faculty.js';
+import Batch  from '../models/Batch.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 
 const getAllFaculty = asyncHandler(async (req, res) => {
   const { status, search } = req.query;
@@ -62,7 +62,11 @@ const createFaculty = asyncHandler(async (req, res) => {
 });
 
 const updateFaculty = asyncHandler(async (req, res) => {
-  const updateData = { ...req.body };
+  const allowedFields = ['name', 'mobile', 'email', 'specialization', 'qualifications', 'joiningDate'];
+  const updateData = {};
+  allowedFields.forEach(f => {
+    if (req.body[f] !== undefined) updateData[f] = req.body[f];
+  });
 
   if (req.file) {
     updateData.photo = req.file.path;
@@ -107,7 +111,7 @@ const toggleFacultyStatus = asyncHandler(async (req, res) => {
   return successResponse(res, `Faculty ${faculty.status === "Active" ? "activated" : "deactivated"} successfully`, faculty);
 });
 
-module.exports = {
+export {
   getAllFaculty,
   getFacultyById,
   createFaculty,

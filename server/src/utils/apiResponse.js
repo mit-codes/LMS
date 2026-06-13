@@ -1,20 +1,20 @@
-function successResponse(res, message, data = null, statusCode = 200) {
+const successResponse = (res, message, data = null, statusCode = 200) => {
   return res.status(statusCode).json({
     success: true,
     message,
     data,
   });
-}
+};
 
-function errorResponse(res, message, errorCode = "ERROR", statusCode = 400) {
+const errorResponse = (res, message, errorCode = "ERROR", statusCode = 400) => {
   return res.status(statusCode).json({
     success: false,
     message,
     error: errorCode,
   });
-}
+};
 
-function listResponse(res, message, data, total, page, limit) {
+const listResponse = (res, message, data, total, page, limit) => {
   const pages = Math.ceil(total / limit);
   return res.status(200).json({
     success: true,
@@ -27,9 +27,9 @@ function listResponse(res, message, data, total, page, limit) {
       pages,
     },
   });
-}
+};
 
-module.exports = {
+export {
   successResponse,
   errorResponse,
   listResponse,

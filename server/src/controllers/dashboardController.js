@@ -1,11 +1,11 @@
-const asyncHandler = require("express-async-handler");
-const Lead = require("../models/Lead");
-const Student = require("../models/Student");
-const Batch = require("../models/Batch");
-const Payment = require("../models/Payment");
-const Installment = require("../models/Installment");
-const Attendance = require("../models/Attendance");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import asyncHandler  from 'express-async-handler';
+import Lead  from '../models/Lead.js';
+import Student  from '../models/Student.js';
+import Batch  from '../models/Batch.js';
+import Payment  from '../models/Payment.js';
+import Installment  from '../models/Installment.js';
+import Attendance  from '../models/Attendance.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 
 const getDashboardStats = asyncHandler(async (req, res) => {
   const now = new Date();
@@ -87,22 +87,32 @@ const getDashboardStats = asyncHandler(async (req, res) => {
 const getRevenueChart = asyncHandler(async (req, res) => {
   const now = new Date();
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+  const results = await Payment.aggregate([
+    { $match: { paymentDate: { $gte: sixMonthsAgo } } },
+    {
+      $group: {
+        _id: { year: { $year: "$paymentDate" }, month: { $month: "$paymentDate" } },
+        total: { $sum: "$amount" },
+      },
+    },
+    { $sort: { "_id.year": 1, "_id.month": 1 } },
+  ]);
+
+  const resultsMap = {};
+  results.forEach(r => {
+    const key = `${r._id.year}-${r._id.month}`;
+    resultsMap[key] = r.total;
+  });
+
   const chartData = [];
-
   for (let i = 5; i >= 0; i--) {
-    const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const startDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
-    const endDate = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 23, 59, 59);
-
-    const result = await Payment.aggregate([
-      { $match: { paymentDate: { $gte: startDate, $lte: endDate } } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]);
-
-    chartData.push({
-      month: `${monthNames[monthDate.getMonth()]} ${monthDate.getFullYear()}`,
-      total: result[0]?.total || 0,
-    });
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${d.getMonth() + 1}`;
+    const month = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+    chartData.push({ month, total: resultsMap[key] || 0 });
   }
 
   return successResponse(res, "Revenue chart data fetched", chartData);
@@ -161,7 +171,7 @@ const getTodayFollowUpList = asyncHandler(async (req, res) => {
   return successResponse(res, "Today's follow-up list fetched", leadsWithLastFollowUp);
 });
 
-module.exports = {
+export {
   getDashboardStats,
   getRevenueChart,
   getLeadSourceBreakdown,

@@ -1,8 +1,14 @@
-const { upload } = require("../config/cloudinary");
+import { upload }  from '../config/cloudinary.js';
+import multer from 'multer';
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 const uploadPhoto = upload.single("photo");
 const uploadDocument = upload.single("document");
 const uploadMultiple = upload.array("files", 5);
+
+const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_SIZE } });
+const uploadCsv = csvUpload.single("file");
 
 const handleUploadError = (err, req, res, next) => {
   if (err && err.name === "MulterError") {
@@ -20,4 +26,4 @@ const handleUploadError = (err, req, res, next) => {
   next();
 };
 
-module.exports = { uploadPhoto, uploadDocument, uploadMultiple, handleUploadError };
+export { uploadPhoto, uploadDocument, uploadMultiple, uploadCsv, handleUploadError };

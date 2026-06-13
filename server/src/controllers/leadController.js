@@ -1,14 +1,15 @@
-const asyncHandler = require("express-async-handler");
-const mongoose = require("mongoose");
-const Lead = require("../models/Lead");
-const User = require("../models/User");
-const Student = require("../models/Student");
-const Course = require("../models/Course");
-const Batch = require("../models/Batch");
-const FeeStructure = require("../models/FeeStructure");
-const Installment = require("../models/Installment");
-const { generateStudentId, generateAdmissionNo } = require("../utils/generateStudentId");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import asyncHandler  from 'express-async-handler';
+import mongoose  from 'mongoose';
+import Lead  from '../models/Lead.js';
+import User  from '../models/User.js';
+import Student  from '../models/Student.js';
+import Course  from '../models/Course.js';
+import Batch  from '../models/Batch.js';
+import FeeStructure  from '../models/FeeStructure.js';
+import Installment  from '../models/Installment.js';
+import { generateStudentId, generateAdmissionNo }  from '../utils/generateStudentId.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
+import { parseCsvToObjects, generateCsv, escapeCsvValue }  from '../utils/csv.js';
 
 const getAllLeads = asyncHandler(async (req, res) => {
   const { status, source, courseInterested, isConverted, search, dateFrom, dateTo, page = 1, limit = 20 } = req.query;
@@ -59,10 +60,17 @@ const getLeadById = asyncHandler(async (req, res) => {
 });
 
 const createLead = asyncHandler(async (req, res) => {
-  const { name, mobile, source } = req.body;
+  const { name, mobile, source, courseInterested } = req.body;
 
   if (!name || !mobile || !source) {
     return errorResponse(res, "Name, mobile, and source are required", "VALIDATION_ERROR", 400);
+  }
+
+  if (courseInterested) {
+    const course = await Course.findById(courseInterested);
+    if (!course || course.status === "Archived") {
+      return errorResponse(res, "Invalid course selected", "VALIDATION_ERROR", 400);
+    }
   }
 
   // Check if mobile already exists in unconverted leads
@@ -77,13 +85,26 @@ const createLead = asyncHandler(async (req, res) => {
     return errorResponse(res, "A student with this mobile number already exists", "DUPLICATE", 400);
   }
 
-  const lead = await Lead.create(req.body);
+  const leadData = { name, mobile, source };
+  ['whatsapp', 'email', 'gender', 'education', 'city', 'courseInterested', 'assignedCounselor', 'notes', 'status'].forEach(f => {
+    if (req.body[f] !== undefined) leadData[f] = req.body[f];
+  });
+
+  const lead = await Lead.create(leadData);
 
   return successResponse(res, "Lead created successfully", lead, 201);
 });
 
 const updateLead = asyncHandler(async (req, res) => {
-  const { isConverted, convertedAt, convertedStudentId, ...updateData } = req.body;
+  const allowedFields = [
+    'name', 'mobile', 'whatsapp', 'email', 'gender', 'education', 'city',
+    'courseInterested', 'source', 'status', 'assignedCounselor', 'notes',
+  ];
+
+  const updateData = {};
+  allowedFields.forEach(f => {
+    if (req.body[f] !== undefined) updateData[f] = req.body[f];
+  });
 
   const lead = await Lead.findByIdAndUpdate(req.params.id, updateData, {
     new: true,
@@ -159,6 +180,10 @@ const markDemoAttended = asyncHandler(async (req, res) => {
 
   if (!lead || lead.status === "Deleted") {
     return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+
+  if (!lead.demo || !lead.demo.scheduledDate) {
+    return errorResponse(res, "No demo scheduled for this lead", "VALIDATION_ERROR", 400);
   }
 
   lead.demo.attended = attended;
@@ -335,7 +360,163 @@ const deleteLead = asyncHandler(async (req, res) => {
   return successResponse(res, "Lead deleted (archived) successfully");
 });
 
-module.exports = {
+const exportLeads = asyncHandler(async (req, res) => {
+  const { status, source, courseInterested, isConverted, search, dateFrom, dateTo } = req.query;
+  const filter = { status: { $ne: "Deleted" } };
+
+  if (status) filter.status = status;
+  if (source) filter.source = source;
+  if (courseInterested) filter.courseInterested = courseInterested;
+  if (isConverted !== undefined) filter.isConverted = isConverted === "true";
+
+  if (search) {
+    filter.$or = [
+      { name: { $regex: search, $options: "i" } },
+      { mobile: { $regex: search, $options: "i" } },
+    ];
+  }
+
+  if (dateFrom || dateTo) {
+    filter.createdAt = {};
+    if (dateFrom) filter.createdAt.$gte = new Date(dateFrom);
+    if (dateTo) filter.createdAt.$lte = new Date(dateTo);
+  }
+
+  const headers = [
+    'name', 'mobile', 'whatsapp', 'email', 'gender', 'education', 'city',
+    'courseInterested', 'source', 'status', 'assignedCounselor', 'notes',
+    'isConverted', 'createdAt', 'updatedAt'
+  ];
+
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', `attachment; filename="leads-export-${new Date().toISOString().split('T')[0]}.csv"`);
+
+  const cursor = Lead.find(filter)
+    .populate('courseInterested', 'name')
+    .sort({ createdAt: -1 })
+    .cursor();
+
+  let firstChunk = true;
+  for await (const lead of cursor) {
+    const courseName = lead.courseInterested?.name || '';
+    const row = {
+      name: lead.name,
+      mobile: lead.mobile,
+      whatsapp: lead.whatsapp || '',
+      email: lead.email || '',
+      gender: lead.gender || '',
+      education: lead.education || '',
+      city: lead.city || '',
+      courseInterested: courseName,
+      source: lead.source,
+      status: lead.status,
+      assignedCounselor: lead.assignedCounselor || '',
+      notes: lead.notes || '',
+      isConverted: lead.isConverted ? 'Yes' : 'No',
+      createdAt: lead.createdAt.toISOString(),
+      updatedAt: lead.updatedAt.toISOString(),
+    };
+
+    if (firstChunk) {
+      res.write(generateCsv([row], headers) + '\r\n');
+      firstChunk = false;
+    } else {
+      res.write(generateCsv([row], headers).split('\r\n').slice(1).join('\r\n') + '\r\n');
+    }
+  }
+
+  res.end();
+});
+
+const importLeads = asyncHandler(async (req, res) => {
+  if (!req.file || !req.file.buffer) {
+    return errorResponse(res, "CSV file is required", "VALIDATION_ERROR", 400);
+  }
+
+  const csvString = req.file.buffer.toString('utf-8');
+  const leadsData = parseCsvToObjects(csvString);
+
+  if (leadsData.length === 0) {
+    return errorResponse(res, "CSV file is empty or invalid", "VALIDATION_ERROR", 400);
+  }
+
+  const validLeads = [];
+  const errors = [];
+  const seenMobiles = new Set();
+
+  for (let i = 0; i < leadsData.length; i++) {
+    const row = leadsData[i];
+    const rowNum = i + 2;
+
+    if (!row.name || !row.mobile || !row.source) {
+      errors.push(`Row ${rowNum}: Name, mobile, and source are required`);
+      continue;
+    }
+
+    const mobile = row.mobile.trim();
+    if (seenMobiles.has(mobile)) {
+      errors.push(`Row ${rowNum}: Duplicate mobile number in file`);
+      continue;
+    }
+    seenMobiles.add(mobile);
+
+    const existingLead = await Lead.findOne({ mobile, isConverted: false, status: { $ne: "Deleted" } });
+    if (existingLead) {
+      errors.push(`Row ${rowNum}: Lead with mobile ${mobile} already exists`);
+      continue;
+    }
+
+    const existingStudent = await Student.findOne({ mobile });
+    if (existingStudent) {
+      errors.push(`Row ${rowNum}: Student with mobile ${mobile} already exists`);
+      continue;
+    }
+
+    validLeads.push({
+      name: row.name.trim(),
+      mobile,
+      whatsapp: row.whatsapp?.trim() || '',
+      email: row.email?.trim().toLowerCase() || '',
+      gender: row.gender?.trim() || undefined,
+      education: row.education?.trim() || '',
+      city: row.city?.trim() || '',
+      courseInterested: row.courseinterested?.trim() || undefined,
+      source: row.source.trim(),
+      assignedCounselor: row.assignedcounselor?.trim() || '',
+      notes: row.notes?.trim() || '',
+      status: row.status?.trim() || 'New',
+      isConverted: false,
+    });
+  }
+
+  if (validLeads.length === 0) {
+    return errorResponse(res, "No valid leads to import", "VALIDATION_ERROR", 400, { errors });
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const inserted = await Lead.insertMany(validLeads, { session, ordered: false });
+    await session.commitTransaction();
+
+    return successResponse(res, `${inserted.length} leads imported successfully`, {
+      imported: inserted.length,
+      errors: errors.length > 0 ? errors : undefined,
+    }, 201);
+  } catch (err) {
+    await session.abortTransaction();
+    if (err.writeErrors) {
+      const dupErrors = err.writeErrors.map(e => `Row: Mobile ${e.err.op?.mobile} - ${e.errmsg}`);
+      return errorResponse(res, "Some leads failed to import", "IMPORT_ERROR", 400, { errors: [...errors, ...dupErrors] });
+    }
+    throw err;
+  } finally {
+    session.endSession();
+  }
+});
+
+export {
   getAllLeads,
   getLeadById,
   createLead,
@@ -345,4 +526,6 @@ module.exports = {
   markDemoAttended,
   convertLead,
   deleteLead,
+  exportLeads,
+  importLeads,
 };

@@ -1,36 +1,41 @@
-const Counter = require("../models/Counter");
+import Counter  from '../models/Counter.js';
 
-async function generateStudentId() {
+const getOrCreateCounter = async (name, currentYear) => {
+  let counter = await Counter.findById(name);
+  if (!counter) {
+    counter = await Counter.create({ _id: name, seq: 1, year: currentYear });
+    return counter;
+  }
+  if (counter.year !== currentYear) {
+    counter.seq = 1;
+    counter.year = currentYear;
+    await counter.save();
+    return counter;
+  }
+  counter.seq += 1;
+  await counter.save();
+  return counter;
+};
+
+const generateStudentId = async () => {
   const currentYear = new Date().getFullYear();
-  const counter = await Counter.findByIdAndUpdate(
-    "studentId",
-    { $inc: { seq: 1 } },
-    { new: true, upsert: true }
-  );
+  const counter = await getOrCreateCounter("studentId", currentYear);
   return `TSA-${currentYear}-${String(counter.seq).padStart(3, "0")}`;
-}
+};
 
-async function generateAdmissionNo() {
+const generateAdmissionNo = async () => {
   const currentYear = new Date().getFullYear();
-  const counter = await Counter.findByIdAndUpdate(
-    "admissionNo",
-    { $inc: { seq: 1 } },
-    { new: true, upsert: true }
-  );
+  const counter = await getOrCreateCounter("admissionNo", currentYear);
   return `ADM-${currentYear}-${String(counter.seq).padStart(3, "0")}`;
-}
+};
 
-async function generateReceiptNo() {
+const generateReceiptNo = async () => {
   const currentYear = new Date().getFullYear();
-  const counter = await Counter.findByIdAndUpdate(
-    "receiptNo",
-    { $inc: { seq: 1 } },
-    { new: true, upsert: true }
-  );
+  const counter = await getOrCreateCounter("receiptNo", currentYear);
   return `RCP-${currentYear}-${String(counter.seq).padStart(3, "0")}`;
-}
+};
 
-module.exports = {
+export {
   generateStudentId,
   generateAdmissionNo,
   generateReceiptNo,

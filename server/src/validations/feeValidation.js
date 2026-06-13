@@ -1,4 +1,4 @@
-const { z } = require("zod");
+import { z }  from 'zod';
 
 const paymentSchema = z.object({
   studentId: z.string().min(1, "Student ID is required"),
@@ -12,6 +12,6 @@ const paymentSchema = z.object({
   notes: z.string().optional(),
 });
 
-module.exports = {
+export {
   paymentSchema,
 };

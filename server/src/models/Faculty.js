@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose  from 'mongoose';
 
 const facultySchema = new mongoose.Schema(
   {
@@ -18,4 +18,4 @@ const facultySchema = new mongoose.Schema(
 facultySchema.index({ status: 1 });
 facultySchema.index({ mobile: 1 });
 
-module.exports = mongoose.model("Faculty", facultySchema);
+export default mongoose.model("Faculty", facultySchema);

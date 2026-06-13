@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose  from 'mongoose';
 
 const attendanceRecordSchema = new mongoose.Schema({
   studentId: { type: mongoose.Schema.Types.ObjectId, ref: "Student", required: true },
@@ -18,4 +18,4 @@ const attendanceSchema = new mongoose.Schema(
 attendanceSchema.index({ batchId: 1, date: 1 }, { unique: true });
 attendanceSchema.index({ date: -1 });
 
-module.exports = mongoose.model("Attendance", attendanceSchema);
+export default mongoose.model("Attendance", attendanceSchema);

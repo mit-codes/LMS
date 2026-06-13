@@ -1,6 +1,6 @@
-const asyncHandler = require("express-async-handler");
-const Notification = require("../models/Notification");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import asyncHandler  from 'express-async-handler';
+import Notification  from '../models/Notification.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 
 const getMyNotifications = asyncHandler(async (req, res) => {
   const { page = 1, limit = 20, unreadOnly } = req.query;
@@ -63,7 +63,7 @@ const deleteNotification = asyncHandler(async (req, res) => {
   return successResponse(res, "Notification deleted successfully");
 });
 
-module.exports = {
+export {
   getMyNotifications,
   getUnreadCount,
   markAsRead,

@@ -1,4 +1,4 @@
-const { errorResponse } = require("../utils/apiResponse");
+import { errorResponse }  from '../utils/apiResponse.js';
 
 /**
  * Reusable middleware to validate request data using Zod schemas.
@@ -26,4 +26,4 @@ const validate = (schema, source = "body") => (req, res, next) => {
   }
 };
 
-module.exports = validate;
+export default validate;

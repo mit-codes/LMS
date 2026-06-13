@@ -1,0 +1,154 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Calendar, ChevronLeft, ChevronRight, CheckCircle, XCircle, Clock } from 'lucide-react';
+import api from '@/lib/api';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+
+const statusConfig = {
+  Present: { color: 'bg-green-100 text-green-700', icon: CheckCircle },
+  Absent: { color: 'bg-red-100 text-red-700', icon: XCircle },
+  Late: { color: 'bg-orange-100 text-orange-700', icon: Clock },
+  'No Class': { color: 'bg-gray-100 text-gray-500', icon: null },
+  'N/A': { color: 'bg-gray-50 text-gray-400', icon: null },
+};
+
+export default function StudentAttendance() {
+  const now = new Date();
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [year, setYear] = useState(now.getFullYear());
+
+  const { data: attendance, isLoading } = useQuery({
+    queryKey: ['student-attendance', month, year],
+    queryFn: () => api.get(`/students/my/attendance?month=${month}&year=${year}`).then(r => r.data),
+  });
+
+  const calendar = attendance?.calendar || [];
+  const stats = attendance?.stats || {};
+
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  const prevMonth = () => {
+    if (month === 1) { setMonth(12); setYear(y => y - 1); }
+    else setMonth(m => m - 1);
+  };
+
+  const nextMonth = () => {
+    if (month === 12) { setMonth(1); setYear(y => y + 1); }
+    else setMonth(m => m + 1);
+  };
+
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const firstDay = new Date(year, month - 1, 1).getDay();
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">My Attendance</h1>
+        <p className="text-muted-foreground">Track your attendance across all sessions.</p>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-primary">{stats.total || 0}</p>
+            <p className="text-xs text-muted-foreground">Total Sessions</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-green-600">{stats.present || 0}</p>
+            <p className="text-xs text-muted-foreground">Present</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-red-600">{stats.absent || 0}</p>
+            <p className="text-xs text-muted-foreground">Absent</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-primary">{stats.percentage || 0}%</p>
+            <p className="text-xs text-muted-foreground">Attendance Rate</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Calendar */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-primary" />
+              Attendance Calendar
+            </CardTitle>
+            <div className="flex items-center gap-3">
+              <Button variant="outline" size="sm" onClick={prevMonth}>
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <span className="font-medium">{monthNames[month - 1]} {year}</span>
+              <Button variant="outline" size="sm" onClick={nextMonth}>
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center justify-center h-64">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-7 gap-2">
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                <div key={day} className="text-center text-xs font-semibold text-muted-foreground py-2">
+                  {day}
+                </div>
+              ))}
+              {Array.from({ length: firstDay }, (_, i) => (
+                <div key={`empty-${i}`} />
+              ))}
+              {Array.from({ length: daysInMonth }, (_, i) => {
+                const day = i + 1;
+                const record = calendar.find(c => {
+                  const d = new Date(c.date);
+                  return d.getDate() === day && d.getMonth() + 1 === month && d.getFullYear() === year;
+                });
+                const status = record?.status || 'N/A';
+                const config = statusConfig[status] || statusConfig['N/A'];
+
+                return (
+                  <div
+                    key={day}
+                    className={`p-2 rounded-lg text-center text-sm ${config.color} ${
+                      day === now.getDate() && month === now.getMonth() + 1 && year === now.getFullYear()
+                        ? 'ring-2 ring-primary'
+                        : ''
+                    }`}
+                  >
+                    <p className="font-medium">{day}</p>
+                    {record && (
+                      <p className="text-[10px] mt-0.5">{status}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Legend */}
+          <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t border-border">
+            {Object.entries(statusConfig).filter(([k]) => k !== 'N/A').map(([status, config]) => (
+              <div key={status} className="flex items-center gap-2">
+                <div className={`w-3 h-3 rounded ${config.color}`} />
+                <span className="text-xs text-muted-foreground">{status}</span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

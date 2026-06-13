@@ -1,8 +1,9 @@
-const crypto = require("crypto");
-const jwt = require("jsonwebtoken");
-const asyncHandler = require("express-async-handler");
-const User = require("../models/User");
-const { successResponse, errorResponse } = require("../utils/apiResponse");
+import crypto  from 'crypto';
+import jwt  from 'jsonwebtoken';
+import asyncHandler  from 'express-async-handler';
+import User  from '../models/User.js';
+import { successResponse, errorResponse }  from '../utils/apiResponse.js';
+import { sendPasswordResetEmail }  from '../utils/email.js';
 
 const generateToken = (userId, role, name) => {
   return jwt.sign({ userId, role, name }, process.env.JWT_SECRET, {
@@ -92,7 +93,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: email.toLowerCase() });
 
   if (!user) {
-    return errorResponse(res, "If an account with that email exists, a reset link has been sent", "SUCCESS", 200);
+    return successResponse(res, "If an account with that email exists, a reset link has been sent");
   }
 
   const resetToken = crypto.randomBytes(32).toString("hex");
@@ -102,13 +103,9 @@ const forgotPassword = asyncHandler(async (req, res) => {
 
   const resetUrl = `${process.env.CLIENT_URL || "http://localhost:3000"}/reset-password/${resetToken}`;
 
-  if (process.env.NODE_ENV === "development") {
-    console.log(`\n[DEV] Password reset link: ${resetUrl}\n`);
-  }
+  await sendPasswordResetEmail(user.email, resetUrl, user.name);
 
-  return successResponse(res, "If an account with that email exists, a reset link has been sent", {
-    ...(process.env.NODE_ENV === "development" && { resetToken, resetUrl }),
-  });
+  return successResponse(res, "If an account with that email exists, a reset link has been sent");
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
@@ -138,4 +135,4 @@ const resetPassword = asyncHandler(async (req, res) => {
   return successResponse(res, "Password reset successful. You can now log in with your new password.");
 });
 
-module.exports = { loginUser, getMe, changePassword, forgotPassword, resetPassword };
+export { loginUser, getMe, changePassword, forgotPassword, resetPassword };

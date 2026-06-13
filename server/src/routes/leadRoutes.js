@@ -1,6 +1,6 @@
-const express = require("express");
+import express  from 'express';
 const router = express.Router();
-const {
+import {
   getAllLeads,
   getLeadById,
   createLead,
@@ -10,20 +10,25 @@ const {
   schedulDemo,
   markDemoAttended,
   convertLead,
-} = require("../controllers/leadController");
-const { protect } = require("../middleware/authMiddleware");
-const { allowOnly } = require("../middleware/roleMiddleware");
+  exportLeads,
+  importLeads,
+}  from '../controllers/leadController.js';
+import { protect }  from '../middleware/authMiddleware.js';
+import { allowOnly }  from '../middleware/roleMiddleware.js';
+import { uploadCsv }  from '../middleware/uploadMiddleware.js';
 
-const {
+import {
   leadCreateSchema,
   leadUpdateSchema,
   followUpSchema,
-} = require("../validations/leadValidation");
-const validate = require("../middleware/validationMiddleware");
+}  from '../validations/leadValidation.js';
+import validate  from '../middleware/validationMiddleware.js';
 
 router.use(protect, allowOnly("admin"));
 
 router.route("/").get(getAllLeads).post(validate(leadCreateSchema), createLead);
+router.get("/export", exportLeads);
+router.post("/import", uploadCsv, importLeads);
 router
   .route("/:id")
   .get(getLeadById)
@@ -34,4 +39,4 @@ router.post("/:id/demo", schedulDemo);
 router.patch("/:id/demo/attended", markDemoAttended);
 router.post("/:id/convert", convertLead);
 
-module.exports = router;
+export default router;

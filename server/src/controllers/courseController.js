@@ -1,8 +1,8 @@
-const asyncHandler = require("express-async-handler");
-const Course = require("../models/Course");
-const Batch = require("../models/Batch");
-const Student = require("../models/Student");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import asyncHandler  from 'express-async-handler';
+import Course  from '../models/Course.js';
+import Batch  from '../models/Batch.js';
+import Student  from '../models/Student.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 
 const getAllCourses = asyncHandler(async (req, res) => {
   const { status, search } = req.query;
@@ -60,7 +60,13 @@ const createCourse = asyncHandler(async (req, res) => {
 });
 
 const updateCourse = asyncHandler(async (req, res) => {
-  const course = await Course.findByIdAndUpdate(req.params.id, req.body, {
+  const allowedFields = ['name', 'duration', 'totalFee', 'registrationFee', 'category', 'description', 'isCertificateEligible'];
+  const updateData = {};
+  allowedFields.forEach(f => {
+    if (req.body[f] !== undefined) updateData[f] = req.body[f];
+  });
+
+  const course = await Course.findByIdAndUpdate(req.params.id, updateData, {
     new: true,
     runValidators: true,
   });
@@ -91,7 +97,7 @@ const deleteCourse = asyncHandler(async (req, res) => {
   return successResponse(res, "Course archived successfully");
 });
 
-module.exports = {
+export {
   getAllCourses,
   getCourseById,
   createCourse,

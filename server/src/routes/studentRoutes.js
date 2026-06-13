@@ -1,6 +1,6 @@
-const express = require("express");
+import express  from 'express';
 const router = express.Router();
-const {
+import {
   getAllStudents,
   getStudentById,
   createStudent,
@@ -14,12 +14,12 @@ const {
   getMyFees,
   getMyBatch,
   getDashboardStats,
-} = require("../controllers/studentController");
-const { protect } = require("../middleware/authMiddleware");
-const { allowOnly } = require("../middleware/roleMiddleware");
-const { uploadPhoto, uploadDocument } = require("../middleware/uploadMiddleware");
-const { conversionSchema } = require("../validations/studentValidation");
-const validate = require("../middleware/validationMiddleware");
+}  from '../controllers/studentController.js';
+import { protect }  from '../middleware/authMiddleware.js';
+import { allowOnly }  from '../middleware/roleMiddleware.js';
+import { uploadPhoto, uploadDocument }  from '../middleware/uploadMiddleware.js';
+import { conversionSchema }  from '../validations/studentValidation.js';
+import validate  from '../middleware/validationMiddleware.js';
 
 router.use(protect);
 
@@ -38,4 +38,4 @@ router.post("/:id/photo", allowOnly("admin"), uploadPhoto, uploadStudentPhoto);
 router.post("/:id/documents", allowOnly("admin"), uploadDocument, uploadStudentDocument);
 router.get("/:id/attendance", allowOnly("admin"), getStudentAttendanceSummary);
 
-module.exports = router;
+export default router;

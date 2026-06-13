@@ -1,15 +1,15 @@
-const mongoose = require("mongoose");
-const asyncHandler = require("express-async-handler");
-const Student = require("../models/Student");
-const User = require("../models/User");
-const Course = require("../models/Course");
-const Batch = require("../models/Batch");
-const FeeStructure = require("../models/FeeStructure");
-const Installment = require("../models/Installment");
-const Payment = require("../models/Payment");
-const Attendance = require("../models/Attendance");
-const { generateStudentId, generateAdmissionNo } = require("../utils/generateStudentId");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import mongoose  from 'mongoose';
+import asyncHandler  from 'express-async-handler';
+import Student  from '../models/Student.js';
+import User  from '../models/User.js';
+import Course  from '../models/Course.js';
+import Batch  from '../models/Batch.js';
+import FeeStructure  from '../models/FeeStructure.js';
+import Installment  from '../models/Installment.js';
+import Payment  from '../models/Payment.js';
+import Attendance  from '../models/Attendance.js';
+import { generateStudentId, generateAdmissionNo }  from '../utils/generateStudentId.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 
 const getAllStudents = asyncHandler(async (req, res) => {
   const { status, courseId, batchId, search, page = 1, limit = 20 } = req.query;
@@ -100,7 +100,10 @@ const changeStudentStatus = asyncHandler(async (req, res) => {
   }
 
   if (status === "Dropped") {
-    await Batch.findByIdAndUpdate(student.batchId, { $inc: { enrolledCount: -1 } });
+    const batch = await Batch.findById(student.batchId);
+    if (batch && batch.enrolledCount > 0) {
+      await Batch.findByIdAndUpdate(student.batchId, { $inc: { enrolledCount: -1 } });
+    }
     student.completionDate = new Date();
   }
 
@@ -496,6 +499,8 @@ const createStudent = asyncHandler(async (req, res) => {
 
     await session.commitTransaction();
 
+    console.log(`[ADMISSION] Student ${name} (${newStudentId}) - Email: ${newUser.email}, Password: ${defaultPassword}`);
+
     return successResponse(
       res,
       "Student admitted successfully",
@@ -517,7 +522,7 @@ const createStudent = asyncHandler(async (req, res) => {
   }
 });
 
-module.exports = {
+export {
   getAllStudents,
   getStudentById,
   createStudent,

@@ -1,14 +1,14 @@
-const express = require("express");
+import express  from 'express';
 const router = express.Router();
-const {
+import {
   getDashboardStats,
   getRevenueChart,
   getLeadSourceBreakdown,
   getCourseEnrollmentBreakdown,
   getTodayFollowUpList,
-} = require("../controllers/dashboardController");
-const { protect } = require("../middleware/authMiddleware");
-const { allowOnly } = require("../middleware/roleMiddleware");
+}  from '../controllers/dashboardController.js';
+import { protect }  from '../middleware/authMiddleware.js';
+import { allowOnly }  from '../middleware/roleMiddleware.js';
 
 router.use(protect, allowOnly("admin"));
 
@@ -18,4 +18,4 @@ router.get("/lead-sources", getLeadSourceBreakdown);
 router.get("/course-enrollment", getCourseEnrollmentBreakdown);
 router.get("/today-followups", getTodayFollowUpList);
 
-module.exports = router;
+export default router;

@@ -1,8 +1,8 @@
-const asyncHandler = require("express-async-handler");
-const Attendance = require("../models/Attendance");
-const Batch = require("../models/Batch");
-const Student = require("../models/Student");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import asyncHandler  from 'express-async-handler';
+import Attendance  from '../models/Attendance.js';
+import Batch  from '../models/Batch.js';
+import Student  from '../models/Student.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 
 const getBatchSessions = asyncHandler(async (req, res) => {
   const { batchId } = req.params;
@@ -251,7 +251,7 @@ const getAlerts = asyncHandler(async (req, res) => {
   return successResponse(res, "Low attendance alerts", result);
 });
 
-module.exports = {
+export {
   getBatchSessions,
   getSessionByDate,
   markAttendance,

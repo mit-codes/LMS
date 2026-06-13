@@ -1,7 +1,7 @@
-const express = require("express");
+import express  from 'express';
 const router = express.Router();
-const { loginUser, getMe, changePassword, forgotPassword, resetPassword } = require("../controllers/authController");
-const { protect } = require("../middleware/authMiddleware");
+import { loginUser, getMe, changePassword, forgotPassword, resetPassword }  from '../controllers/authController.js';
+import { protect }  from '../middleware/authMiddleware.js';
 
 router.post("/login", loginUser);
 router.get("/me", protect, getMe);
@@ -9,4 +9,4 @@ router.put("/change-password", protect, changePassword);
 router.post("/forgot-password", forgotPassword);
 router.post("/reset-password/:token", resetPassword);
 
-module.exports = router;
+export default router;

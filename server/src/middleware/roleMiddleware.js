@@ -10,4 +10,4 @@ const allowOnly = (...roles) => {
   };
 };
 
-module.exports = { allowOnly };
+export { allowOnly };

@@ -1,15 +1,15 @@
-const express = require("express");
+import express  from 'express';
 const router = express.Router();
-const {
+import {
   getAllFaculty,
   getFacultyById,
   createFaculty,
   updateFaculty,
   toggleFacultyStatus,
-} = require("../controllers/facultyController");
-const { protect } = require("../middleware/authMiddleware");
-const { allowOnly } = require("../middleware/roleMiddleware");
-const { uploadPhoto } = require("../middleware/uploadMiddleware");
+}  from '../controllers/facultyController.js';
+import { protect }  from '../middleware/authMiddleware.js';
+import { allowOnly }  from '../middleware/roleMiddleware.js';
+import { uploadPhoto }  from '../middleware/uploadMiddleware.js';
 
 router.use(protect, allowOnly("admin"));
 
@@ -17,4 +17,4 @@ router.route("/").get(getAllFaculty).post(uploadPhoto, createFaculty);
 router.route("/:id").get(getFacultyById).put(uploadPhoto, updateFaculty);
 router.patch("/:id/status", toggleFacultyStatus);
 
-module.exports = router;
+export default router;

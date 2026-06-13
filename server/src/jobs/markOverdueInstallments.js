@@ -1,5 +1,5 @@
-const cron = require("node-cron");
-const Installment = require("../models/Installment");
+import cron  from 'node-cron';
+import Installment  from '../models/Installment.js';
 
 const markOverdueInstallments = () => {
   cron.schedule("0 0 * * *", async () => {
@@ -15,4 +15,4 @@ const markOverdueInstallments = () => {
   });
 };
 
-module.exports = markOverdueInstallments;
+export default markOverdueInstallments;

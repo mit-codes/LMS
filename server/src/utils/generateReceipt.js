@@ -1,6 +1,6 @@
-const PDFDocument = require("pdfkit");
+import PDFDocument  from 'pdfkit';
 
-async function generateReceiptPDF(paymentData) {
+const generateReceiptPDF = async (paymentData) => {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50 });
     const chunks = [];
@@ -90,6 +90,6 @@ async function generateReceiptPDF(paymentData) {
 
     doc.end();
   });
-}
+};
 
-module.exports = generateReceiptPDF;
+export default generateReceiptPDF;

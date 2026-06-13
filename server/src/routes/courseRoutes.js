@@ -1,18 +1,18 @@
-const express = require("express");
+import express  from 'express';
 const router = express.Router();
-const {
+import {
   getAllCourses,
   getCourseById,
   createCourse,
   updateCourse,
   deleteCourse,
-} = require("../controllers/courseController");
-const { protect } = require("../middleware/authMiddleware");
-const { allowOnly } = require("../middleware/roleMiddleware");
+}  from '../controllers/courseController.js';
+import { protect }  from '../middleware/authMiddleware.js';
+import { allowOnly }  from '../middleware/roleMiddleware.js';
 
 router.use(protect, allowOnly("admin"));
 
 router.route("/").get(getAllCourses).post(createCourse);
 router.route("/:id").get(getCourseById).put(updateCourse).delete(deleteCourse);
 
-module.exports = router;
+export default router;

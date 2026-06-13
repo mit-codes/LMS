@@ -1,15 +1,15 @@
-const express = require("express");
+import express  from 'express';
 const router = express.Router();
-const {
+import {
   getStudentFees,
   getPendingFees,
   getOverdueFees,
   recordPayment,
   downloadReceipt,
   getRevenueStats,
-} = require("../controllers/feeController");
-const { protect } = require("../middleware/authMiddleware");
-const { allowOnly } = require("../middleware/roleMiddleware");
+}  from '../controllers/feeController.js';
+import { protect }  from '../middleware/authMiddleware.js';
+import { allowOnly }  from '../middleware/roleMiddleware.js';
 
 router.use(protect);
 
@@ -21,4 +21,4 @@ router.get("/overdue", allowOnly("admin"), getOverdueFees);
 router.post("/payment", allowOnly("admin"), recordPayment);
 router.get("/revenue", allowOnly("admin"), getRevenueStats);
 
-module.exports = router;
+export default router;

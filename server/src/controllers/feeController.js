@@ -1,13 +1,13 @@
-const asyncHandler = require("express-async-handler");
-const FeeStructure = require("../models/FeeStructure");
-const Installment = require("../models/Installment");
-const Payment = require("../models/Payment");
-const Student = require("../models/Student");
-const Course = require("../models/Course");
-const { generateReceiptNo } = require("../utils/generateStudentId");
-const generateReceiptPDF = require("../utils/generateReceipt");
-const { cloudinary } = require("../config/cloudinary");
-const { successResponse, errorResponse, listResponse } = require("../utils/apiResponse");
+import asyncHandler  from 'express-async-handler';
+import FeeStructure  from '../models/FeeStructure.js';
+import Installment  from '../models/Installment.js';
+import Payment  from '../models/Payment.js';
+import Student  from '../models/Student.js';
+import Course  from '../models/Course.js';
+import { generateReceiptNo }  from '../utils/generateStudentId.js';
+import generateReceiptPDF  from '../utils/generateReceipt.js';
+import { cloudinary }  from '../config/cloudinary.js';
+import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 
 const getStudentFees = asyncHandler(async (req, res) => {
   const studentId = req.user.role === "student" ? req.user.studentRef : req.params.studentId;
@@ -69,9 +69,7 @@ const getOverdueFees = asyncHandler(async (req, res) => {
       path: "studentId",
       populate: { path: "batchId", select: "name" },
     })
-    .sort({ dueDate: 1 })
-    .skip(skip)
-    .limit(limitNum);
+    .sort({ dueDate: 1 });
 
   const now = new Date();
   const installmentsWithOverdue = installments.map((inst) => {
@@ -81,7 +79,9 @@ const getOverdueFees = asyncHandler(async (req, res) => {
 
   installmentsWithOverdue.sort((a, b) => b.daysOverdue - a.daysOverdue);
 
-  return listResponse(res, "Overdue fees fetched successfully", installmentsWithOverdue, total, pageNum, limitNum);
+  const paginated = installmentsWithOverdue.slice(skip, skip + limitNum);
+
+  return listResponse(res, "Overdue fees fetched successfully", paginated, total, pageNum, limitNum);
 });
 
 const recordPayment = asyncHandler(async (req, res) => {
@@ -204,6 +204,10 @@ const downloadReceipt = asyncHandler(async (req, res) => {
   }
 
   const student = await Student.findById(payment.studentId).populate("courseId", "name");
+  if (!student) {
+    return errorResponse(res, "Student not found for this payment", "NOT_FOUND", 404);
+  }
+
   const installment = await Installment.findById(payment.installmentId);
 
   const pdfBuffer = await generateReceiptPDF({
@@ -297,7 +301,7 @@ const getRevenueStats = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = {
+export {
   getStudentFees,
   getPendingFees,
   getOverdueFees,

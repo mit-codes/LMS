@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose  from 'mongoose';
 
 const feeStructureSchema = new mongoose.Schema(
   {
@@ -11,7 +11,7 @@ const feeStructureSchema = new mongoose.Schema(
     scholarship: { type: Number, default: 0 },
     netPayable: { type: Number, required: true },
     amountPaid: { type: Number, default: 0 },
-    amountPending: { type: Number },
+    amountPending: { type: Number, default: 0 },
     totalInstallments: { type: Number, default: 1 },
   },
   { timestamps: true }
@@ -24,4 +24,4 @@ feeStructureSchema.pre("save", function (next) {
 
 feeStructureSchema.index({ studentId: 1 }, { unique: true });
 
-module.exports = mongoose.model("FeeStructure", feeStructureSchema);
+export default mongoose.model("FeeStructure", feeStructureSchema);

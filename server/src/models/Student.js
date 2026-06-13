@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose  from 'mongoose';
 
 const studentSchema = new mongoose.Schema(
   {
@@ -12,7 +12,7 @@ const studentSchema = new mongoose.Schema(
     photo: { type: String },
     mobile: { type: String, required: true },
     whatsapp: { type: String },
-    email: { type: String, lowercase: true },
+    email: { type: String, lowercase: true, unique: true, sparse: true },
     address: {
       street: String,
       city: String,
@@ -47,11 +47,11 @@ const studentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-studentSchema.index({ studentId: 1 });
+
 studentSchema.index({ mobile: 1 });
 studentSchema.index({ status: 1 });
 studentSchema.index({ courseId: 1 });
 studentSchema.index({ batchId: 1 });
 studentSchema.index({ createdAt: -1 });
 
-module.exports = mongoose.model("Student", studentSchema);
+export default mongoose.model("Student", studentSchema);
