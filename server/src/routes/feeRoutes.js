@@ -10,15 +10,24 @@ import {
 }  from '../controllers/feeController.js';
 import { protect }  from '../middleware/authMiddleware.js';
 import { allowOnly }  from '../middleware/roleMiddleware.js';
+import validate from '../middleware/validationMiddleware.js';
+import { paymentSchema }  from '../validations/feeValidation.js';
+
+const forceOwnStudentId = (req, res, next) => {
+  if (req.user.role === 'student') {
+    req.params.studentId = req.user.studentRef.toString();
+  }
+  next();
+};
 
 router.use(protect);
 
-router.get("/student/:studentId", getStudentFees);
+router.get("/student/:studentId", forceOwnStudentId, getStudentFees);
 router.get("/payment/:id/receipt", downloadReceipt);
 
 router.get("/pending", allowOnly("admin"), getPendingFees);
 router.get("/overdue", allowOnly("admin"), getOverdueFees);
-router.post("/payment", allowOnly("admin"), recordPayment);
+router.post("/payment", allowOnly("admin"), validate(paymentSchema), recordPayment);
 router.get("/revenue", allowOnly("admin"), getRevenueStats);
 
 export default router;

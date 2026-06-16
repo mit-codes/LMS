@@ -3,6 +3,7 @@ import Attendance  from '../models/Attendance.js';
 import Batch  from '../models/Batch.js';
 import Student  from '../models/Student.js';
 import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
+import { notifyStudent, notifyAdmins } from '../utils/createNotification.js';
 
 const getBatchSessions = asyncHandler(async (req, res) => {
   const { batchId } = req.params;
@@ -79,6 +80,12 @@ const markAttendance = asyncHandler(async (req, res) => {
     return errorResponse(res, `Invalid status "${invalidRecord.status}". Must be Present, Absent, or Late`, "VALIDATION_ERROR", 400);
   }
 
+  const studentIds = records.map(r => r.studentId);
+  const validStudents = await Student.countDocuments({ _id: { $in: studentIds }, batchId });
+  if (validStudents !== studentIds.length) {
+    return errorResponse(res, "One or more students do not belong to this batch", "VALIDATION_ERROR", 400);
+  }
+
   const parsedDate = new Date(date);
   parsedDate.setUTCHours(0, 0, 0, 0);
 
@@ -87,6 +94,34 @@ const markAttendance = asyncHandler(async (req, res) => {
     { $set: { records, markedBy, batchId, date: parsedDate } },
     { upsert: true, new: true, runValidators: true }
   );
+
+  const batch = await Batch.findById(batchId).select('name');
+  const dateStr = parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  notifyAdmins({
+    title: 'Attendance Marked',
+    message: `Attendance for ${batch?.name || 'Batch'} on ${dateStr} has been marked`,
+    type: 'attendance',
+    link: `/admin/attendance?batchId=${batchId}&date=${parsedDate.toISOString().split('T')[0]}`,
+  }).catch(() => {});
+
+  const absentLateRecords = records.filter(r => r.status === 'Absent' || r.status === 'Late');
+  if (absentLateRecords.length > 0) {
+    const students = await Student.find({
+      _id: { $in: absentLateRecords.map(r => r.studentId) },
+    }).select('userId name');
+    for (const student of students) {
+      const record = absentLateRecords.find(r => r.studentId.toString() === student._id.toString());
+      if (student.userId) {
+        notifyStudent(student.userId, {
+          title: record.status === 'Absent' ? 'Marked Absent' : 'Marked Late',
+          message: `You were marked ${record.status} for ${batch?.name || 'your batch'} on ${dateStr}`,
+          type: 'attendance',
+          link: '/student/attendance',
+        }).catch(() => {});
+      }
+    }
+  }
 
   return successResponse(res, "Attendance marked successfully", session);
 });

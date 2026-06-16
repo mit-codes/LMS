@@ -1,13 +1,13 @@
-import asyncHandler  from 'express-async-handler';
-import FeeStructure  from '../models/FeeStructure.js';
-import Installment  from '../models/Installment.js';
-import Payment  from '../models/Payment.js';
-import Student  from '../models/Student.js';
-import Course  from '../models/Course.js';
-import { generateReceiptNo }  from '../utils/generateStudentId.js';
-import generateReceiptPDF  from '../utils/generateReceipt.js';
-import { cloudinary }  from '../config/cloudinary.js';
-import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
+import asyncHandler from 'express-async-handler';
+import FeeStructure from '../models/FeeStructure.js';
+import Installment from '../models/Installment.js';
+import Payment from '../models/Payment.js';
+import Student from '../models/Student.js';
+import { generateReceiptNo } from '../utils/generateStudentId.js';
+import generateReceiptPDF from '../utils/generateReceipt.js';
+import { cloudinary } from '../config/cloudinary.js';
+import { successResponse, errorResponse, listResponse } from '../utils/apiResponse.js';
+import { notifyStudent, notifyAdmins } from '../utils/createNotification.js';
 
 const getStudentFees = asyncHandler(async (req, res) => {
   const studentId = req.user.role === "student" ? req.user.studentRef : req.params.studentId;
@@ -42,9 +42,9 @@ const getPendingFees = asyncHandler(async (req, res) => {
   const total = await Installment.countDocuments(filter);
 
   const installments = await Installment.find(filter)
-    .populate("studentId", "name studentId mobile batchId")
     .populate({
       path: "studentId",
+      select: "name studentId mobile batchId",
       populate: { path: "batchId", select: "name" },
     })
     .sort({ dueDate: 1 })
@@ -64,12 +64,14 @@ const getOverdueFees = asyncHandler(async (req, res) => {
   const total = await Installment.countDocuments(filter);
 
   const installments = await Installment.find(filter)
-    .populate("studentId", "name studentId mobile batchId")
     .populate({
       path: "studentId",
+      select: "name studentId mobile batchId",
       populate: { path: "batchId", select: "name" },
     })
-    .sort({ dueDate: 1 });
+    .sort({ dueDate: -1 })
+    .skip(skip)
+    .limit(limitNum);
 
   const now = new Date();
   const installmentsWithOverdue = installments.map((inst) => {
@@ -77,11 +79,7 @@ const getOverdueFees = asyncHandler(async (req, res) => {
     return { ...inst.toObject(), daysOverdue };
   });
 
-  installmentsWithOverdue.sort((a, b) => b.daysOverdue - a.daysOverdue);
-
-  const paginated = installmentsWithOverdue.slice(skip, skip + limitNum);
-
-  return listResponse(res, "Overdue fees fetched successfully", paginated, total, pageNum, limitNum);
+  return listResponse(res, "Overdue fees fetched successfully", installmentsWithOverdue, total, pageNum, limitNum);
 });
 
 const recordPayment = asyncHandler(async (req, res) => {
@@ -110,7 +108,7 @@ const recordPayment = asyncHandler(async (req, res) => {
   }
 
   const receiptNo = await generateReceiptNo();
-  const student = await Student.findById(studentId).populate("courseId", "name");
+  const student = await Student.findById(studentId).populate("courseId", "name").select('userId name');
 
   // Generate and Upload Receipt before starting DB transaction to avoid long-running transactions
   let receiptUrl = "";
@@ -119,7 +117,7 @@ const recordPayment = asyncHandler(async (req, res) => {
       receiptNo,
       studentName: student.name,
       studentId: student.studentId,
-      courseName: student.courseId.name,
+      courseName: student.courseId?.name || "N/A",
       amount,
       paymentDate: new Date(paymentDate),
       paymentMode,
@@ -140,51 +138,56 @@ const recordPayment = asyncHandler(async (req, res) => {
     });
     receiptUrl = uploadResult.secure_url;
   } catch (error) {
-    return errorResponse(res, "Failed to generate or upload receipt", "UPLOAD_ERROR", 500);
+    console.error("Receipt generation/upload failed (payment still recorded):", error.message);
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
+  let payment;
   try {
-    const payment = await Payment.create(
-      [
-        {
-          studentId,
-          installmentId,
-          feeStructureId: installment.feeStructureId,
-          amount,
-          paymentDate: new Date(paymentDate),
-          paymentMode,
-          referenceNo,
-          receiptNo,
-          receiptUrl,
-          notes,
-          recordedBy: req.user.name,
-        },
-      ],
-      { session }
-    );
-
-    await Installment.findByIdAndUpdate(
+    payment = await Payment.create({
+      studentId,
       installmentId,
-      { status: "Paid", paidAt: new Date() },
-      { session }
-    );
+      feeStructureId: installment.feeStructureId,
+      amount,
+      paymentDate: new Date(paymentDate),
+      paymentMode,
+      referenceNo,
+      receiptNo,
+      receiptUrl,
+      notes,
+      recordedBy: req.user.name,
+    });
 
-    await FeeStructure.findByIdAndUpdate(
-      installment.feeStructureId,
-      { $inc: { amountPaid: amount, amountPending: -amount } },
-      { session }
-    );
+    await Installment.findByIdAndUpdate(installmentId, { status: "Paid", paidAt: new Date() });
 
-    await session.commitTransaction();
-    return successResponse(res, "Payment recorded successfully", { payment: payment[0], receiptUrl }, 201);
+    await FeeStructure.findByIdAndUpdate(installment.feeStructureId, {
+      $inc: { amountPaid: amount, amountPending: -amount },
+    });
+
+    if (student?.userId) {
+      notifyStudent(student.userId, {
+        title: 'Payment Received',
+        message: `₹${amount} received — Installment #${installment.installmentNumber} marked as Paid`,
+        type: 'fee',
+        link: '/student/fees',
+      }).catch(() => {});
+    }
+    notifyAdmins({
+      title: 'Payment Recorded',
+      message: `₹${amount} received from ${student?.name || 'Student'} — Receipt #${receiptNo}`,
+      type: 'fee',
+      link: `/admin/fees?studentId=${studentId}`,
+    }).catch(() => {});
+
+    return successResponse(res, "Payment recorded successfully", { payment, receiptUrl }, 201);
   } catch (err) {
-    await session.abortTransaction();
+    if (payment) {
+      await Payment.findByIdAndDelete(payment._id);
+      await Installment.findByIdAndUpdate(installmentId, { status: installment.status });
+      await FeeStructure.findByIdAndUpdate(installment.feeStructureId, {
+        $inc: { amountPaid: -amount, amountPending: amount },
+      });
+    }
     throw err;
-  } finally {
-    session.endSession();
   }
 });
 
@@ -210,40 +213,47 @@ const downloadReceipt = asyncHandler(async (req, res) => {
 
   const installment = await Installment.findById(payment.installmentId);
 
-  const pdfBuffer = await generateReceiptPDF({
-    receiptNo: payment.receiptNo,
-    studentName: student.name,
-    studentId: student.studentId,
-    courseName: student.courseId.name,
-    amount: payment.amount,
-    paymentDate: payment.paymentDate,
-    paymentMode: payment.paymentMode,
-    referenceNo: payment.referenceNo,
-    installmentNumber: installment ? installment.installmentNumber : null,
-  });
+  try {
+    const pdfBuffer = await generateReceiptPDF({
+      receiptNo: payment.receiptNo,
+      studentName: student.name,
+      studentId: student.studentId,
+      courseName: student.courseId?.name || "N/A",
+      amount: payment.amount,
+      paymentDate: payment.paymentDate,
+      paymentMode: payment.paymentMode,
+      referenceNo: payment.referenceNo,
+      installmentNumber: installment ? installment.installmentNumber : null,
+    });
 
-  const uploadResult = await new Promise((resolve, reject) => {
-    cloudinary.uploader
-      .upload_stream(
-        { folder: "toptel-receipts", resource_type: "raw", format: "pdf", public_id: payment.receiptNo },
-        (err, result) => {
-          if (err) reject(err);
-          else resolve(result);
-        }
-      )
-      .end(pdfBuffer);
-  });
+    const uploadResult = await new Promise((resolve, reject) => {
+      cloudinary.uploader
+        .upload_stream(
+          { folder: "toptel-receipts", resource_type: "raw", format: "pdf", public_id: payment.receiptNo },
+          (err, result) => {
+            if (err) reject(err);
+            else resolve(result);
+          }
+        )
+        .end(pdfBuffer);
+    });
 
-  await Payment.findByIdAndUpdate(payment._id, { receiptUrl: uploadResult.secure_url });
+    await Payment.findByIdAndUpdate(payment._id, { receiptUrl: uploadResult.secure_url });
 
-  return successResponse(res, "Receipt fetched successfully", { receiptUrl: uploadResult.secure_url });
+    return successResponse(res, "Receipt fetched successfully", { receiptUrl: uploadResult.secure_url });
+  } catch (error) {
+    console.error("Receipt generation/upload failed:", error.message);
+    return errorResponse(res, "Receipt generation failed. Please try again later.", "RECEIPT_ERROR", 500);
+  }
 });
 
 const getRevenueStats = asyncHandler(async (req, res) => {
   const now = new Date();
+  const year = parseInt(req.query.year) || now.getFullYear();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const startOfYear = new Date(now.getFullYear(), 0, 1);
+  const startOfYear = new Date(year, 0, 1);
+  const endOfYear = new Date(year, 11, 31, 23, 59, 59);
 
   const [revenueToday, revenueThisMonth, revenueThisYear, totalCollected, pendingTotal, overdueTotal, monthlyBreakdown] =
     await Promise.all([
@@ -271,7 +281,7 @@ const getRevenueStats = asyncHandler(async (req, res) => {
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]),
       Payment.aggregate([
-        { $match: { paymentDate: { $gte: new Date(now.getFullYear(), now.getMonth() - 5, 1) } } },
+        { $match: { paymentDate: { $gte: startOfYear, $lte: endOfYear } } },
         {
           $group: {
             _id: { month: { $month: "$paymentDate" }, year: { $year: "$paymentDate" } },

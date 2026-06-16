@@ -126,18 +126,25 @@ export default function StudentProfile() {
                 <p className="text-sm text-muted-foreground">
                   Batch: {student.batchId?.name || 'N/A'}
                 </p>
+                <p className="text-sm text-muted-foreground">
+                  Admission: {student.enrollmentDate ? new Date(student.enrollmentDate).toLocaleDateString() : 'N/A'}
+                </p>
+                {student.leadId && (
+                  <p className="text-sm text-muted-foreground">
+                    Source: <Badge variant="secondary">{student.leadId.source || 'N/A'}</Badge>
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-3">
-              {student.status === 'Active' && (
-                <Select value="" onChange={e => { if (e.target.value) statusMutation.mutate(e.target.value); }}
-                  className="w-36">
-                  <option value="">Change Status</option>
-                  <option value="On Hold">On Hold</option>
-                  <option value="Completed">Completed</option>
-                  <option value="Dropped">Dropped</option>
-                </Select>
-              )}
+              <Select value="" onChange={e => { if (e.target.value) statusMutation.mutate(e.target.value); }}
+                className="w-36">
+                <option value="">Status: {student.status}</option>
+                <option value="Active">Active</option>
+                <option value="On Hold">On Hold</option>
+                <option value="Completed">Completed</option>
+                <option value="Dropped">Dropped</option>
+              </Select>
               {!isEditing ? (
                 <Button onClick={startEditing}>
                   <Edit className="w-4 h-4 mr-2" />

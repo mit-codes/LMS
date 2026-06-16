@@ -30,7 +30,7 @@ export default function BatchSchedule() {
   }
 
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const fullDays = batch.days?.map(d => dayNames.indexOf(d) !== -1 ? d : d) || [];
+  const fullDays = batch.days || [];
 
   return (
     <div className="space-y-6">
@@ -97,7 +97,7 @@ export default function BatchSchedule() {
       </Card>
 
       {/* Faculty Info */}
-      {batch.facultyId && (
+      {(batch.facultyIds?.length > 0 || batch.facultyId) && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -106,25 +106,29 @@ export default function BatchSchedule() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold">
-                {batch.facultyId.photo ? (
-                  <img src={batch.facultyId.photo} alt={batch.facultyId.name} className="w-full h-full rounded-full object-cover" />
-                ) : (
-                  batch.facultyId.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-                )}
-              </div>
-              <div>
-                <p className="font-medium">{batch.facultyId.name}</p>
-                <p className="text-sm text-muted-foreground">{batch.facultyId.email}</p>
-                {batch.facultyId.specialization?.length > 0 && (
-                  <div className="flex gap-1 mt-1">
-                    {batch.facultyId.specialization.map(s => (
-                      <Badge key={s} variant="secondary" className="text-[10px]">{s}</Badge>
-                    ))}
+            <div className="space-y-4">
+              {(batch.facultyIds?.length > 0 ? batch.facultyIds : batch.facultyId ? [batch.facultyId] : []).map((f, i) => (
+                <div key={f._id || i} className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold shrink-0">
+                    {f.photo ? (
+                      <img src={f.photo} alt={f.name} className="w-full h-full rounded-full object-cover" />
+                    ) : (
+                      f.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+                    )}
                   </div>
-                )}
-              </div>
+                  <div>
+                    <p className="font-medium">{f.name}</p>
+                    <p className="text-sm text-muted-foreground">{f.email}</p>
+                    {f.skills?.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {f.skills.map(s => (
+                          <Badge key={s} variant="secondary" className="text-[10px] bg-blue-50 text-blue-700">{s}</Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>

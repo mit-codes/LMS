@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, Save } from 'lucide-react';
+import { Save, Filter, Edit, BookOpen } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,63 +9,115 @@ import { Input } from '@/components/ui/input';
 import toast from 'react-hot-toast';
 
 export default function AttendanceBoard() {
-  const [selectedBatch, setSelectedBatch] = useState('');
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [pendingBatch, setPendingBatch] = useState('');
+  const [pendingDate, setPendingDate] = useState(new Date().toISOString().split('T')[0]);
+  const [appliedBatch, setAppliedBatch] = useState('');
+  const [appliedDate, setAppliedDate] = useState('');
   const [attendance, setAttendance] = useState({});
   const [hasChanges, setHasChanges] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedTopic, setSelectedTopic] = useState('');
   const queryClient = useQueryClient();
+
+  const today = new Date().toISOString().split('T')[0];
+  const isPastDate = appliedDate && appliedDate < today;
 
   const { data: batches } = useQuery({
     queryKey: ['batches'],
     queryFn: () => api.get('/batches').then(r => r.data),
   });
 
-  const { data: sessionData, refetch } = useQuery({
-    queryKey: ['attendance-session', selectedBatch, selectedDate],
+  const { data: courseData } = useQuery({
+    queryKey: ['course', appliedBatch],
     queryFn: () => {
-      if (!selectedBatch || !selectedDate) return null;
-      const date = new Date(selectedDate).toISOString().split('T')[0];
-      return api.get(`/attendance/batch/${selectedBatch}/date/${date}`).then(r => r.data);
+      if (!appliedBatch) return null;
+      return api.get(`/batches/${appliedBatch}`).then(r => r.data);
     },
-    enabled: !!selectedBatch && !!selectedDate,
+    enabled: !!appliedBatch,
   });
+
+  const { data: sessionData } = useQuery({
+    queryKey: ['attendance-session', appliedBatch, appliedDate],
+    queryFn: () => {
+      if (!appliedBatch || !appliedDate) return null;
+      const date = new Date(appliedDate).toISOString().split('T')[0];
+      return api.get(`/attendance/batch/${appliedBatch}/date/${date}`).then(r => r.data);
+    },
+    enabled: !!appliedBatch && !!appliedDate,
+  });
+
+  const course = courseData?.courseId || {};
+  const concepts = course?.concepts || [];
 
   const markMutation = useMutation({
     mutationFn: (data) => api.post('/attendance/mark', data),
     onSuccess: () => {
       toast.success('Attendance saved successfully');
-      queryClient.invalidateQueries(['attendance-session']);
+      queryClient.invalidateQueries({ queryKey: ['attendance-session', appliedBatch, appliedDate] });
+      setIsEditing(false);
+      setHasChanges(false);
     },
     onError: (err) => toast.error(err.message),
   });
 
   const records = sessionData?.records || sessionData?.session?.records || [];
 
+  const handleApplyFilters = () => {
+    if (!pendingBatch) {
+      toast.error('Please select a batch');
+      return;
+    }
+    setAppliedBatch(pendingBatch);
+    setAppliedDate(pendingDate);
+    setAttendance({});
+    setHasChanges(false);
+    setIsEditing(false);
+  };
+
+  const handleClearFilters = () => {
+    setPendingBatch('');
+    setPendingDate(new Date().toISOString().split('T')[0]);
+    setAppliedBatch('');
+    setAppliedDate('');
+    setAttendance({});
+    setHasChanges(false);
+    setIsEditing(false);
+  };
+
   const handleStatusChange = (studentId, status) => {
     setAttendance(prev => ({ ...prev, [studentId]: status }));
     setHasChanges(true);
   };
 
+  const handleTopicChange = (topic) => {
+    setSelectedTopic(topic);
+    setHasChanges(true);
+  };
+
   const handleSave = () => {
-    if (!selectedBatch || !selectedDate) {
+    if (!appliedBatch || !appliedDate) {
       toast.error('Please select batch and date');
       return;
     }
     const recordsArray = records.map(r => ({
       studentId: r.studentId?._id || r.studentId,
       status: attendance[r.studentId?._id || r.studentId] || r.status || 'Present',
+      topic: selectedTopic || r.topic || '',
+      conceptId: selectedTopic || r.conceptId || '',
     }));
     markMutation.mutate({
-      batchId: selectedBatch,
-      date: selectedDate,
+      batchId: appliedBatch,
+      date: appliedDate,
+      topic: selectedTopic,
+      conceptId: selectedTopic,
       records: recordsArray,
     });
-    setHasChanges(false);
   };
 
   const handleDiscard = () => {
     setAttendance({});
     setHasChanges(false);
+    setIsEditing(false);
     toast.success('Changes discarded');
   };
 
@@ -82,29 +134,45 @@ export default function AttendanceBoard() {
         <p className="text-muted-foreground">Mark and manage student attendance records for ongoing batches.</p>
       </div>
 
+      {/* Filter Bar */}
       <Card>
         <CardContent className="p-4">
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex-1 min-w-[200px]">
-              <label className="block text-sm font-medium mb-2">Select Batch</label>
-              <Select value={selectedBatch} onChange={(e) => setSelectedBatch(e.target.value)}>
+              <label className="block text-sm font-medium mb-2">Select Batch *</label>
+              <Select value={pendingBatch} onChange={(e) => setPendingBatch(e.target.value)}>
                 <option value="">Select a batch...</option>
                 {batches?.map(b => (
                   <option key={b._id} value={b._id}>{b.name}</option>
                 ))}
               </Select>
             </div>
+            {appliedBatch && concepts.length > 0 && (
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-sm font-medium mb-2">Lecture Topic *</label>
+                <Select value={selectedTopic} onChange={(e) => handleTopicChange(e.target.value)}>
+                  <option value="">Select topic...</option>
+                  {concepts.map(c => (
+                    <option key={c.name} value={c.name}>{c.name}</option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div className="flex-1 min-w-[200px]">
               <label className="block text-sm font-medium mb-2">Attendance Date</label>
               <Input
                 type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
+                value={pendingDate}
+                onChange={(e) => setPendingDate(e.target.value)}
+                max={today}
               />
             </div>
-            <Button onClick={() => refetch()} variant="outline">
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Load Batch List
+            <Button variant="default" onClick={handleApplyFilters}>
+              <Filter className="w-4 h-4 mr-2" />
+              Apply Filters
+            </Button>
+            <Button variant="outline" onClick={handleClearFilters}>
+              Clear Filters
             </Button>
           </div>
         </CardContent>
@@ -112,26 +180,53 @@ export default function AttendanceBoard() {
 
       {records.length > 0 && (
         <>
+          {/* Session Info Bar */}
           <Card>
             <CardContent className="p-4 flex items-center justify-between bg-surface/30">
               <div className="flex items-center gap-4 text-sm">
-                <span className="font-medium">{batches?.find(b => b._id === selectedBatch)?.name || 'Selected Batch'}</span>
+                <span className="font-medium">{batches?.find(b => b._id === appliedBatch)?.name || 'Selected Batch'}</span>
                 <span className="text-muted-foreground">•</span>
-                <span className="text-muted-foreground">{new Date(selectedDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                <span className="text-muted-foreground">{new Date(appliedDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
                 <span className="text-muted-foreground">•</span>
                 <span className="text-muted-foreground">{records.length} Students</span>
+                {selectedTopic && (
+                  <>
+                    <span className="text-muted-foreground">•</span>
+                    <span className="font-medium text-primary flex items-center gap-1">
+                      <BookOpen className="w-3.5 h-3.5" /> {selectedTopic}
+                    </span>
+                  </>
+                )}
+                {isPastDate && !isEditing && (
+                  <span className="ml-2 px-2 py-1 rounded-full bg-yellow-100 text-yellow-700 text-xs font-medium">Read Only</span>
+                )}
+                {isPastDate && isEditing && (
+                  <span className="ml-2 px-2 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-medium">Editing Past Record</span>
+                )}
               </div>
-              <Button variant="ghost" size="sm" onClick={() => {
-                const allPresent = {};
-                records.forEach(r => { allPresent[r.studentId?._id || r.studentId] = 'Present'; });
-                setAttendance(allPresent);
-                setHasChanges(true);
-                toast.success('All marked Present');
-              }}>
-                Mark All Present
-              </Button>
+              <div className="flex items-center gap-2">
+                {isPastDate && !isEditing && (
+                  <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+                    <Edit className="w-4 h-4 mr-2" />
+                    Edit Past Record
+                  </Button>
+                )}
+                {(!isPastDate || isEditing) && (
+                  <Button variant="ghost" size="sm" onClick={() => {
+                    const allPresent = {};
+                    records.forEach(r => { allPresent[r.studentId?._id || r.studentId] = 'Present'; });
+                    setAttendance(allPresent);
+                    setHasChanges(true);
+                    toast.success('All marked Present');
+                  }}>
+                    Mark All Present
+                  </Button>
+                )}
+              </div>
             </CardContent>
           </Card>
+
+          {/* Attendance Table */}
           <Card>
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -147,6 +242,7 @@ export default function AttendanceBoard() {
                   {records.map((record, i) => {
                     const studentId = record.studentId?._id || record.studentId;
                     const currentStatus = attendance[studentId] || record.status;
+                    const readOnly = isPastDate && !isEditing;
                     return (
                       <tr key={studentId} className="border-b border-border">
                         <td className="p-4 text-sm font-medium">{String(i + 1).padStart(2, '0')}</td>
@@ -157,13 +253,16 @@ export default function AttendanceBoard() {
                             {['Present', 'Absent', 'Late'].map(status => (
                               <button
                                 key={status}
-                                onClick={() => handleStatusChange(studentId, status)}
+                                onClick={() => !readOnly && handleStatusChange(studentId, status)}
+                                disabled={readOnly}
                                 className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                                   currentStatus === status
                                     ? status === 'Present' ? 'bg-green-500 text-white border-green-500'
                                     : status === 'Absent' ? 'bg-red-500 text-white border-red-500'
                                     : 'bg-orange-500 text-white border-orange-500'
-                                    : 'border-border text-muted-foreground hover:bg-muted'
+                                    : readOnly
+                                      ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed'
+                                      : 'border-border text-muted-foreground hover:bg-muted'
                                 }`}
                               >
                                 {status}
@@ -188,6 +287,14 @@ export default function AttendanceBoard() {
                     <p className="text-xs text-muted-foreground uppercase">Total Batch Size</p>
                     <p className="text-xl font-bold text-primary">{records.length} Students</p>
                   </div>
+                  {selectedTopic && (
+                    <div>
+                      <p className="text-xs text-muted-foreground uppercase">Lecture Topic</p>
+                      <p className="text-lg font-bold text-blue-600 flex items-center gap-1">
+                        <BookOpen className="w-4 h-4" /> {selectedTopic}
+                      </p>
+                    </div>
+                  )}
                   <div className="flex gap-4">
                     <div>
                       <p className="text-xs text-muted-foreground uppercase">Present</p>
@@ -204,11 +311,18 @@ export default function AttendanceBoard() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" onClick={handleDiscard} disabled={!hasChanges}>Discard Draft</Button>
-                  <Button onClick={handleSave} disabled={markMutation.isPending}>
-                    <Save className="w-4 h-4 mr-2" />
-                    {markMutation.isPending ? 'Saving...' : 'Save Attendance Record'}
-                  </Button>
+                  {(!isPastDate || isEditing) && (
+                    <>
+                      <Button variant="outline" onClick={handleDiscard} disabled={!hasChanges}>Discard Draft</Button>
+                      <Button onClick={handleSave} disabled={markMutation.isPending || !hasChanges}>
+                        <Save className="w-4 h-4 mr-2" />
+                        {markMutation.isPending ? 'Saving...' : 'Save Attendance Record'}
+                      </Button>
+                    </>
+                  )}
+                  {isPastDate && !isEditing && (
+                    <p className="text-sm text-muted-foreground italic">Past records are read-only. Click "Edit Past Record" to modify.</p>
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -216,10 +330,18 @@ export default function AttendanceBoard() {
         </>
       )}
 
-      {!selectedBatch && (
+      {appliedBatch && appliedDate && records.length === 0 && (
         <Card>
           <CardContent className="p-12 text-center text-muted-foreground">
-            Select a batch and date to mark attendance
+            No attendance records found for this batch on this date.
+          </CardContent>
+        </Card>
+      )}
+
+      {!appliedBatch && (
+        <Card>
+          <CardContent className="p-12 text-center text-muted-foreground">
+            Select a batch and date, then click "Apply Filters" to mark attendance.
           </CardContent>
         </Card>
       )}

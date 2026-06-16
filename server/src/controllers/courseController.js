@@ -34,17 +34,24 @@ const getCourseById = asyncHandler(async (req, res) => {
 });
 
 const createCourse = asyncHandler(async (req, res) => {
-  const { name, duration, totalFee, registrationFee, category, description, isCertificateEligible } = req.body;
+  const { name, duration, totalFee, registrationFee, category, description, isCertificateEligible, concepts } = req.body;
 
   if (!name || !duration?.value || !totalFee) {
     return errorResponse(res, "Name, duration value, and total fee are required", "VALIDATION_ERROR", 400);
   }
 
-  const existingCourse = await Course.findOne({ name: { $regex: new RegExp(`^${name}$`, "i") } });
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const existingCourse = await Course.findOne({ name: { $regex: new RegExp(`^${escaped}$`, "i") } });
 
   if (existingCourse) {
     return errorResponse(res, "Course with this name already exists", "DUPLICATE", 400);
   }
+
+  const conceptsWithOrder = (concepts || []).map((c, index) => ({
+    name: c.name || c,
+    order: c.order !== undefined ? c.order : index,
+    isCompleted: false,
+  }));
 
   const course = await Course.create({
     name,
@@ -54,17 +61,26 @@ const createCourse = asyncHandler(async (req, res) => {
     category,
     description,
     isCertificateEligible,
+    concepts: conceptsWithOrder,
   });
 
   return successResponse(res, "Course created successfully", course, 201);
 });
 
 const updateCourse = asyncHandler(async (req, res) => {
-  const allowedFields = ['name', 'duration', 'totalFee', 'registrationFee', 'category', 'description', 'isCertificateEligible'];
+  const allowedFields = ['name', 'duration', 'totalFee', 'registrationFee', 'category', 'description', 'isCertificateEligible', 'concepts'];
   const updateData = {};
   allowedFields.forEach(f => {
     if (req.body[f] !== undefined) updateData[f] = req.body[f];
   });
+
+  if (updateData.concepts) {
+    updateData.concepts = updateData.concepts.map((c, index) => ({
+      name: c.name || c,
+      order: c.order !== undefined ? c.order : index,
+      isCompleted: c.isCompleted || false,
+    }));
+  }
 
   const course = await Course.findByIdAndUpdate(req.params.id, updateData, {
     new: true,
@@ -88,13 +104,12 @@ const deleteCourse = asyncHandler(async (req, res) => {
   const activeBatches = await Batch.countDocuments({ courseId: course._id, status: "Active" });
 
   if (activeBatches > 0) {
-    return errorResponse(res, "Cannot archive course with active batches", "VALIDATION_ERROR", 400);
+    return errorResponse(res, "Cannot delete course with active batches", "VALIDATION_ERROR", 400);
   }
 
-  course.status = "Archived";
-  await course.save();
+  await Course.findByIdAndDelete(req.params.id);
 
-  return successResponse(res, "Course archived successfully");
+  return successResponse(res, "Course deleted successfully");
 });
 
 export {

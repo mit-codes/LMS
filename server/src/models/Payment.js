@@ -7,7 +7,7 @@ const paymentSchema = new mongoose.Schema(
     feeStructureId: { type: mongoose.Schema.Types.ObjectId, ref: "FeeStructure", required: true },
     amount: { type: Number, required: true },
     paymentDate: { type: Date, required: true },
-    paymentMode: { type: String, enum: ["Cash", "UPI", "Bank Transfer", "Cheque", "Online"], required: true },
+    paymentMode: { type: String, enum: ["Cash", "Card", "UPI", "Bank Transfer", "Cheque", "Online"], required: true },
     referenceNo: { type: String },
     receiptNo: { type: String, unique: true },
     receiptUrl: { type: String },

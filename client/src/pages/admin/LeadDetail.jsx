@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Phone, Mail, MessageSquare, Calendar, Edit,
   Share2, UserPlus, Clock, CheckCircle, X, 
-  ChevronDown
+  ChevronDown, AlertTriangle
 } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,10 +23,9 @@ const statusColors = {
   'Demo Attended': 'orange',
   Interested: 'info',
   'Not Interested': 'destructive',
-  Converted: 'converted',
 };
 
-const statusList = ['New', 'Contacted', 'Follow-up Pending', 'Demo Scheduled', 'Demo Attended', 'Interested', 'Not Interested', 'Converted'];
+const statusList = ['New', 'Contacted', 'Follow-up Pending', 'Demo Scheduled', 'Demo Attended', 'Interested', 'Not Interested'];
 
 export default function LeadDetail() {
   const { id } = useParams();
@@ -41,7 +40,7 @@ export default function LeadDetail() {
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showDemoModal, setShowDemoModal] = useState(false);
   const [editLead, setEditLead] = useState({});
-  const [convertData, setConvertData] = useState({ courseId: '', batchId: '', totalFee: '', netPayable: '', installments: '' });
+  const [convertData, setConvertData] = useState({ courseId: '', batchId: '', totalFee: '', netPayable: '', installments: '1', discount: '', discountReason: '' });
   const [demoData, setDemoData] = useState({ scheduledDate: '', scheduledTime: '', mode: 'Online' });
 
   const { data: coursesData } = useQuery({
@@ -52,8 +51,34 @@ export default function LeadDetail() {
     queryKey: ['batches-all'],
     queryFn: () => api.get('/batches').then(r => r.data),
   });
-  const courses = coursesData || [];
-  const batches = batchesData || [];
+  const courses = useMemo(() => coursesData || [], [coursesData]);
+  const batches = useMemo(() => batchesData || [], [batchesData]);
+
+  const filteredBatches = useMemo(() => {
+    if (!convertData.courseId) return [];
+    return batches.filter(b => b.courseId?._id === convertData.courseId && b.status !== 'Cancelled');
+  }, [batches, convertData.courseId]);
+
+  const selectedCourse = useMemo(() => courses.find(c => c._id === convertData.courseId), [courses, convertData.courseId]);
+
+  const installmentPlan = useMemo(() => {
+    const count = parseInt(convertData.installments) || 1;
+    const net = parseFloat(convertData.netPayable) || 0;
+    if (count < 1 || net < 1) return [];
+    const perInstallment = Math.ceil(net / count);
+    const plan = [];
+    const today = new Date();
+    for (let i = 0; i < count; i++) {
+      const dueDate = new Date(today);
+      dueDate.setMonth(dueDate.getMonth() + i);
+      plan.push({
+        installmentNumber: i + 1,
+        amount: i === count - 1 ? net - perInstallment * (count - 1) : perInstallment,
+        dueDate: dueDate.toISOString(),
+      });
+    }
+    return plan;
+  }, [convertData.installments, convertData.netPayable]);
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ['lead', id],
@@ -118,7 +143,7 @@ export default function LeadDetail() {
       toast.error('Please fill in all fields');
       return;
     }
-    addFollowUpMutation.mutate({ date: followUpDate, notes: followUpNotes, nextAction: followUpAction });
+    addFollowUpMutation.mutate({ date: new Date(followUpDate).toISOString(), notes: followUpNotes, nextAction: followUpAction });
   };
 
   const handleEditLead = (e) => {
@@ -141,7 +166,37 @@ export default function LeadDetail() {
       toast.error('Please fill in all required fields');
       return;
     }
-    convertMutation.mutate(convertData);
+    if (installmentPlan.length === 0) {
+      toast.error('Invalid installment plan');
+      return;
+    }
+    const installmentTotal = installmentPlan.reduce((sum, inst) => sum + inst.amount, 0);
+    if (Math.abs(installmentTotal - parseFloat(convertData.netPayable)) > 1) {
+      toast.error('Installment amounts must equal net payable');
+      return;
+    }
+    convertMutation.mutate({
+      courseId: convertData.courseId,
+      batchId: convertData.batchId,
+      totalFee: parseFloat(convertData.totalFee),
+      netPayable: parseFloat(convertData.netPayable),
+      discount: parseFloat(convertData.discount) || 0,
+      discountReason: convertData.discountReason || undefined,
+      installmentPlan,
+    });
+  };
+
+  const openConvertModal = () => {
+    setConvertData({
+      courseId: lead?.courseInterested?._id || '',
+      batchId: '',
+      totalFee: selectedCourse?.totalFee?.toString() || '',
+      netPayable: selectedCourse?.totalFee?.toString() || '',
+      installments: '1',
+      discount: '',
+      discountReason: '',
+    });
+    setShowConvertModal(true);
   };
 
   const openEditModal = () => {
@@ -189,7 +244,9 @@ export default function LeadDetail() {
           <h1 className="text-2xl font-bold text-foreground">Inquiry Detail</h1>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={() => toast.success('Link copied to clipboard')}>
+          <Button variant="outline" onClick={() => {
+            navigator.clipboard.writeText(window.location.href).then(() => toast.success('Link copied to clipboard')).catch(() => toast.error('Failed to copy'));
+          }}>
             <Share2 className="w-4 h-4 mr-2" />
             Share
           </Button>
@@ -257,9 +314,9 @@ export default function LeadDetail() {
                   <Calendar className="w-5 h-5 mr-2" />
                   Schedule Demo
                 </Button>
-                <Button className="w-full" onClick={() => setShowConvertModal(true)} disabled={lead.status === 'Converted'}>
+                <Button className="w-full" onClick={openConvertModal} disabled={lead.isConverted}>
                   <UserPlus className="w-5 h-5 mr-2" />
-                  {lead.status === 'Converted' ? 'Already Converted' : 'Convert to Student'}
+                  {lead.isConverted ? 'Already Converted' : 'Convert to Student'}
                 </Button>
                 <Button className="w-full" variant="secondary" onClick={() => setShowStatusModal(true)}>
                   <ChevronDown className="w-5 h-5 mr-2" />
@@ -394,13 +451,13 @@ export default function LeadDetail() {
 
       {/* Edit Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowEditModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowEditModal(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">Edit Lead</h2>
               <button onClick={() => setShowEditModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
             </div>
-            <form onSubmit={handleEditLead} className="p-6 space-y-4">
+            <form onSubmit={handleEditLead} className="p-6 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
                   <label className="text-sm font-medium">Full Name</label>
@@ -452,14 +509,14 @@ export default function LeadDetail() {
 
       {/* Change Status Modal */}
       {showStatusModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowStatusModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowStatusModal(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border">
               <h2 className="text-lg font-bold">Change Status</h2>
               <button onClick={() => setShowStatusModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-6 space-y-3">
-              <p className="text-sm text-muted-foreground mb-4">Current status: <Badge variant={statusColors[lead.status]}>{lead.status}</Badge></p>
+              <div className="text-sm text-muted-foreground mb-4">Current status: <Badge variant={statusColors[lead.status]}>{lead.status}</Badge></div>
               {statusList.map(status => (
                 <button
                   key={status}
@@ -484,8 +541,8 @@ export default function LeadDetail() {
 
       {/* Schedule Demo Modal */}
       {showDemoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowDemoModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowDemoModal(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border">
               <h2 className="text-lg font-bold">Schedule Demo</h2>
               <button onClick={() => setShowDemoModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
@@ -519,49 +576,95 @@ export default function LeadDetail() {
 
       {/* Convert to Student Modal */}
       {showConvertModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowConvertModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal animate-scale-in max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowConvertModal(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">Convert to Student</h2>
               <button onClick={() => setShowConvertModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
             </div>
-            <form onSubmit={handleConvert} className="p-6 space-y-4">
+            <form onSubmit={handleConvert} className="p-6 space-y-4 overflow-y-auto">
+              {/* Student Info (read-only) */}
+              <div className="p-4 rounded-xl bg-surface">
+                <p className="text-sm font-medium">{lead.name}</p>
+                <p className="text-xs text-muted-foreground">+91 {lead.mobile}</p>
+              </div>
+
+              {/* Course & Batch */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <label className="text-sm font-medium">Student Name</label>
-                  <Input value={lead.name} disabled className="bg-muted" />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Mobile</label>
-                  <Input value={lead.mobile} disabled className="bg-muted" />
-                </div>
-                <div className="col-span-2">
                   <label className="text-sm font-medium">Course *</label>
-                  <Select value={convertData.courseId} onChange={e => setConvertData(p => ({ ...p, courseId: e.target.value }))} required>
+                  <Select value={convertData.courseId} onChange={e => setConvertData(p => ({ ...p, courseId: e.target.value, batchId: '', totalFee: '', netPayable: '' }))} required>
                     <option value="">Select course</option>
-                    {courses.map(c => <option key={c._id} value={c._id}>{c.name} - ₹{c.totalFee?.toLocaleString?.() || ''}</option>)}
+                    {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
                   </Select>
                 </div>
                 <div className="col-span-2">
                   <label className="text-sm font-medium">Batch *</label>
-                  <Select value={convertData.batchId} onChange={e => setConvertData(p => ({ ...p, batchId: e.target.value }))} required>
-                    <option value="">Select batch</option>
-                    {batches.filter(b => b.status === 'Active').map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
+                  <Select value={convertData.batchId} onChange={e => setConvertData(p => ({ ...p, batchId: e.target.value }))} required disabled={!convertData.courseId}>
+                    <option value="">{convertData.courseId ? 'Select batch' : 'Select course first'}</option>
+                    {filteredBatches.map(b => (
+                      <option key={b._id} value={b._id}>{b.name} ({b.enrolledCount || 0}/{b.maxCapacity} seats)</option>
+                    ))}
                   </Select>
+                  {convertData.courseId && filteredBatches.length === 0 && (
+                    <p className="text-xs text-orange-600 mt-1">No active batches for this course</p>
+                  )}
                 </div>
+              </div>
+
+              {/* Fee Details */}
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium">Total Fee (₹) *</label>
                   <Input type="number" value={convertData.totalFee} onChange={e => setConvertData(p => ({ ...p, totalFee: e.target.value }))} required />
                 </div>
                 <div>
+                  <label className="text-sm font-medium">Discount (₹)</label>
+                  <Input type="number" value={convertData.discount} onChange={e => setConvertData(p => ({ ...p, discount: e.target.value }))} />
+                </div>
+                <div className="col-span-2">
                   <label className="text-sm font-medium">Net Payable (₹) *</label>
                   <Input type="number" value={convertData.netPayable} onChange={e => setConvertData(p => ({ ...p, netPayable: e.target.value }))} required />
                 </div>
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Number of Installments</label>
-                  <Input type="number" value={convertData.installments} onChange={e => setConvertData(p => ({ ...p, installments: e.target.value }))} placeholder="e.g. 4" />
+              </div>
+
+              {/* Installments */}
+              <div>
+                <label className="text-sm font-medium">Number of Installments</label>
+                <Input type="number" min="1" value={convertData.installments} onChange={e => setConvertData(p => ({ ...p, installments: e.target.value }))} />
+              </div>
+
+              {/* Installment Preview */}
+              {installmentPlan.length > 0 && (
+                <div className="p-3 rounded-lg bg-surface border border-border">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase mb-2">Installment Plan</p>
+                  <div className="space-y-1.5">
+                    {installmentPlan.map((inst) => (
+                      <div key={inst.installmentNumber} className="flex items-center justify-between text-sm">
+                        <span>#{inst.installmentNumber} — {new Date(inst.dueDate).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span>
+                        <span className="font-medium">₹{inst.amount.toLocaleString('en-IN')}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* First Payment Warning */}
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-amber-800">First installment must be paid within 5 days</p>
+                  <p className="text-xs text-amber-600 mt-0.5">Student portal access will be activated after first payment confirmation.</p>
                 </div>
               </div>
+
+              {/* Login Credentials Info */}
+              <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
+                <p className="text-sm font-medium text-blue-800">Student Login Credentials</p>
+                <p className="text-xs text-blue-600 mt-0.5">Email: student's email | Password: <strong>studentname@123</strong></p>
+                <p className="text-xs text-blue-600">Student should change password on first login.</p>
+              </div>
+
               <div className="flex justify-end gap-3 pt-4 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setShowConvertModal(false)}>Cancel</Button>
                 <Button type="submit" disabled={convertMutation.isPending}>

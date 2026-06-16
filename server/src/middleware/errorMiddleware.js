@@ -18,7 +18,9 @@ const errorHandler = (err, req, res, next) => {
 
   if (err.code && err.code === 11000) {
     statusCode = 400;
-    message = "Duplicate field value — resource already exists";
+    const fieldMatch = err.message.match(/index:\s*(.+?)\s*_/);
+    const fieldName = fieldMatch ? fieldMatch[1] : 'field';
+    message = `Duplicate value for "${fieldName}" — this ${fieldName} is already in use`;
   }
 
   if (err.name === "JsonWebTokenError") {

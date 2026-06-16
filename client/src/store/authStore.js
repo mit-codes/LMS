@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import api from '@/lib/api';
 
 const useAuthStore = create((set, get) => ({
-  user: JSON.parse(localStorage.getItem('user') || 'null'),
-  token: localStorage.getItem('token') || null,
+  user: (() => { try { return JSON.parse(sessionStorage.getItem('user')); } catch { return null; } })(),
+  token: sessionStorage.getItem('token') || null,
   isLoading: false,
   error: null,
 
@@ -16,8 +16,8 @@ const useAuthStore = create((set, get) => ({
     try {
       const response = await api.post('/auth/login', { email, password });
       const { token, user } = response.data;
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
+      sessionStorage.setItem('token', token);
+      sessionStorage.setItem('user', JSON.stringify(user));
       set({ user, token, isLoading: false, error: null });
       return { success: true, user };
     } catch (error) {
@@ -27,8 +27,8 @@ const useAuthStore = create((set, get) => ({
   },
 
   logout: () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('user');
     set({ user: null, token: null, error: null });
   },
 
@@ -36,7 +36,7 @@ const useAuthStore = create((set, get) => ({
     try {
       const response = await api.get('/auth/me');
       const user = response.data;
-      localStorage.setItem('user', JSON.stringify(user));
+      sessionStorage.setItem('user', JSON.stringify(user));
       set({ user });
       return user;
     } catch {

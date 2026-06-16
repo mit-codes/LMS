@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { 
@@ -33,15 +32,14 @@ const statCards = [
 ];
 
 export default function AdminDashboard() {
-  const [mounted] = useState(true);
   const { data: stats, isLoading } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: () => api.get('/dashboard/stats').then(r => r.data),
   });
 
-  const { data: followups } = useQuery({
-    queryKey: ['today-followups'],
-    queryFn: () => api.get('/dashboard/today-followups').then(r => r.data),
+  const { data: upcomingDemos } = useQuery({
+    queryKey: ['upcoming-demos'],
+    queryFn: () => api.get('/dashboard/upcoming-demos').then(r => r.data),
   });
 
   if (isLoading) {
@@ -65,7 +63,7 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className={`transition-all duration-700 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+      <div className={`transition-all duration-700 opacity-100 translate-y-0`}>
         <h1 className="text-3xl font-bold text-foreground">{getGreeting()}, Admin</h1>
         <p className="text-muted-foreground mt-1">Here is your academy's performance index for today.</p>
       </div>
@@ -75,7 +73,7 @@ export default function AdminDashboard() {
         {statCards.map((card, index) => (
           <Card 
             key={card.key}
-            className={`hover-lift cursor-pointer transition-all duration-500 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}
+            className={`hover-lift cursor-pointer transition-all duration-500 opacity-100 translate-y-0`}
             style={{ animationDelay: `${index * 100}ms` }}
           >
             <CardContent className="p-6">
@@ -98,7 +96,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Quick Actions */}
-      <Card className={`transition-all duration-700 delay-500 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+      <Card className={`transition-all duration-700 delay-500 opacity-100 translate-y-0`}>
         <CardContent className="p-6">
           <h3 className="text-lg font-semibold mb-5 flex items-center gap-2">
             <Zap className="w-5 h-5 text-primary" />
@@ -127,7 +125,7 @@ export default function AdminDashboard() {
       {/* Bottom Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Revenue Chart Placeholder */}
-        <Card className={`lg:col-span-2 transition-all duration-700 delay-700 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+        <Card className={`lg:col-span-2 transition-all duration-700 delay-700 opacity-100 translate-y-0`}>
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-lg font-semibold flex items-center gap-2">
@@ -146,31 +144,36 @@ export default function AdminDashboard() {
         </Card>
 
         {/* Upcoming Demos */}
-        <Card className={`transition-all duration-700 delay-900 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+        <Card className={`transition-all duration-700 delay-900 opacity-100 translate-y-0`}>
           <CardContent className="p-6">
             <h3 className="text-lg font-semibold mb-5 flex items-center gap-2">
               <Target className="w-5 h-5 text-primary" />
               Upcoming Demos
             </h3>
             <div className="space-y-4">
-              {followups?.slice(0, 3).map((lead, i) => (
-                <div 
-                  key={lead._id || i} 
-                  className="flex items-center gap-4 p-4 rounded-xl bg-gradient-to-r from-surface to-transparent border border-border/50 hover:border-primary/20 transition-all duration-300 cursor-pointer group"
-                  style={{ animationDelay: `${i * 100}ms` }}
-                >
-                  <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 flex flex-col items-center justify-center group-hover:scale-105 transition-transform">
-                    <span className="text-[10px] text-primary/70 font-medium uppercase">Oct</span>
-                    <span className="text-lg font-bold text-primary">{24 + i}</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm truncate">{lead.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{lead.courseInterested?.name || 'N/A'}</p>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
-                </div>
-              ))}
-              {!followups?.length && (
+                {upcomingDemos?.slice(0, 3).map((lead, i) => {
+                const demoDate = lead.demo?.scheduledDate ? new Date(lead.demo.scheduledDate) : new Date();
+                const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                return (
+                  <Link
+                    to={`/admin/crm/${lead._id}`}
+                    key={lead._id || i}
+                    className="flex items-center gap-4 p-4 rounded-xl bg-gradient-to-r from-surface to-transparent border border-border/50 hover:border-primary/20 transition-all duration-300 cursor-pointer group"
+                    style={{ animationDelay: `${i * 100}ms` }}
+                  >
+                    <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 flex flex-col items-center justify-center group-hover:scale-105 transition-transform">
+                      <span className="text-[10px] text-primary/70 font-medium uppercase">{monthNames[demoDate.getMonth()]}</span>
+                      <span className="text-lg font-bold text-primary">{demoDate.getDate()}</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm truncate">{lead.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{lead.courseInterested?.name || 'N/A'} {lead.demo?.scheduledTime ? `• ${lead.demo.scheduledTime}` : ''}</p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
+                  </Link>
+                );
+              })}
+              {!upcomingDemos?.length && (
                 <div className="text-center py-8 text-muted-foreground">
                   <Calendar className="w-10 h-10 mx-auto mb-3 opacity-30" />
                   <p className="text-sm">No upcoming demos</p>

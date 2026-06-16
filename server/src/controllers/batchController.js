@@ -3,7 +3,29 @@ import Batch  from '../models/Batch.js';
 import Course  from '../models/Course.js';
 import Student  from '../models/Student.js';
 import Faculty  from '../models/Faculty.js';
+import Attendance from '../models/Attendance.js';
 import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
+
+const validateFacultySkillConflict = async (facultyIds) => {
+  if (!facultyIds || facultyIds.length < 2) return null;
+
+  const faculty = await Faculty.find({ _id: { $in: facultyIds } }).select('name skills');
+  const skillMap = {};
+
+  for (const f of faculty) {
+    for (const skill of (f.skills || [])) {
+      const lower = skill.toLowerCase();
+      if (!skillMap[lower]) skillMap[lower] = [];
+      skillMap[lower].push(f.name);
+    }
+  }
+
+  const conflicts = Object.entries(skillMap)
+    .filter(([, names]) => names.length > 1)
+    .map(([skill, names]) => `"${skill}" is shared by ${names.join(' & ')}`);
+
+  return conflicts.length > 0 ? conflicts : null;
+};
 
 const getAllBatches = asyncHandler(async (req, res) => {
   const { courseId, status, facultyId } = req.query;
@@ -11,11 +33,11 @@ const getAllBatches = asyncHandler(async (req, res) => {
 
   if (courseId) filter.courseId = courseId;
   if (status) filter.status = status;
-  if (facultyId) filter.facultyId = facultyId;
+  if (facultyId) filter.facultyIds = facultyId;
 
   const batches = await Batch.find(filter)
     .populate("courseId", "name")
-    .populate("facultyId", "name")
+    .populate("facultyIds", "name skills")
     .sort({ startDate: -1 });
 
   return listResponse(res, "Batches fetched successfully", batches, batches.length, 1, batches.length);
@@ -24,7 +46,7 @@ const getAllBatches = asyncHandler(async (req, res) => {
 const getBatchById = asyncHandler(async (req, res) => {
   const batch = await Batch.findById(req.params.id)
     .populate("courseId")
-    .populate("facultyId", "name email mobile");
+    .populate("facultyIds", "name email mobile photo skills");
 
   if (!batch) {
     return errorResponse(res, "Batch not found", "NOT_FOUND", 404);
@@ -34,19 +56,26 @@ const getBatchById = asyncHandler(async (req, res) => {
     "name studentId photo status"
   );
 
+  const coveredConceptIds = await Attendance.find({ batchId: batch._id, conceptId: { $ne: null, $ne: '' } }).distinct('conceptId');
+
   return successResponse(res, "Batch fetched successfully", {
     ...batch.toObject(),
     availableSeats: batch.maxCapacity - batch.enrolledCount,
     students,
+    facultyId: batch.facultyIds?.[0] || batch.facultyId,
+    coveredConceptIds,
   });
 });
 
 const createBatch = asyncHandler(async (req, res) => {
-  const { name, courseId, startDate, endDate, timing, days, mode, maxCapacity, facultyId } = req.body;
+  const { name, courseId, startDate, endDate, timing, days, mode, maxCapacity, facultyIds } = req.body;
 
   if (!name || !courseId || !startDate || !maxCapacity) {
     return errorResponse(res, "Name, course, start date, and max capacity are required", "VALIDATION_ERROR", 400);
   }
+
+  const dayMap = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+  const fullDays = days?.map(d => dayMap[d] || d) || [];
 
   const course = await Course.findById(courseId);
 
@@ -54,10 +83,17 @@ const createBatch = asyncHandler(async (req, res) => {
     return errorResponse(res, "Course not found or inactive", "VALIDATION_ERROR", 400);
   }
 
-  if (facultyId) {
-    const faculty = await Faculty.findById(facultyId);
-    if (!faculty || faculty.status !== "Active") {
-      return errorResponse(res, "Faculty not found or inactive", "VALIDATION_ERROR", 400);
+  if (facultyIds && facultyIds.length > 0) {
+    for (const fid of facultyIds) {
+      const faculty = await Faculty.findById(fid);
+      if (!faculty || faculty.status !== "Active") {
+        return errorResponse(res, `Faculty not found or inactive (ID: ${fid})`, "VALIDATION_ERROR", 400);
+      }
+    }
+
+    const conflicts = await validateFacultySkillConflict(facultyIds);
+    if (conflicts) {
+      return errorResponse(res, `Skill conflict: ${conflicts.join('; ')}`, "VALIDATION_ERROR", 400);
     }
   }
 
@@ -67,21 +103,47 @@ const createBatch = asyncHandler(async (req, res) => {
     startDate,
     endDate,
     timing,
-    days,
+    days: fullDays,
     mode,
     maxCapacity,
-    facultyId,
+    facultyIds: facultyIds || [],
+    facultyId: facultyIds?.[0] || undefined,
   });
 
   return successResponse(res, "Batch created successfully", batch, 201);
 });
 
 const updateBatch = asyncHandler(async (req, res) => {
-  const allowedFields = ['name', 'startDate', 'endDate', 'timing', 'days', 'mode', 'maxCapacity', 'facultyId'];
+  const allowedFields = ['name', 'startDate', 'endDate', 'timing', 'days', 'mode', 'maxCapacity', 'facultyIds'];
   const updateData = {};
   allowedFields.forEach(f => {
     if (req.body[f] !== undefined) updateData[f] = req.body[f];
   });
+
+  const dayMap = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+  if (updateData.days) {
+    updateData.days = updateData.days.map(d => dayMap[d] || d);
+  }
+
+  if (updateData.facultyIds) {
+    for (const fid of updateData.facultyIds) {
+      const faculty = await Faculty.findById(fid);
+      if (!faculty || faculty.status !== "Active") {
+        return errorResponse(res, `Faculty not found or inactive (ID: ${fid})`, "VALIDATION_ERROR", 400);
+      }
+    }
+
+    const conflicts = await validateFacultySkillConflict(updateData.facultyIds);
+    if (conflicts) {
+      return errorResponse(res, `Skill conflict: ${conflicts.join('; ')}`, "VALIDATION_ERROR", 400);
+    }
+
+    updateData.facultyId = updateData.facultyIds[0] || null;
+  }
+
+  if (req.body.facultyIds !== undefined && req.body.facultyIds.length === 0) {
+    updateData.facultyId = null;
+  }
 
   const batch = await Batch.findByIdAndUpdate(req.params.id, updateData, {
     new: true,
@@ -108,8 +170,7 @@ const deleteBatch = asyncHandler(async (req, res) => {
     return errorResponse(res, "Cannot cancel batch with enrolled active students", "VALIDATION_ERROR", 400);
   }
 
-  batch.status = "Cancelled";
-  await batch.save();
+  await Batch.findByIdAndUpdate(req.params.id, { status: "Cancelled" });
 
   return successResponse(res, "Batch cancelled successfully");
 });

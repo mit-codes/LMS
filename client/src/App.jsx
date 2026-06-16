@@ -14,6 +14,7 @@ import LeadDetail from '@/pages/admin/LeadDetail';
 import StudentDirectory from '@/pages/admin/StudentDirectory';
 import StudentProfile from '@/pages/admin/StudentProfile';
 import CoursesBatches from '@/pages/admin/CoursesBatches';
+import BatchDetail from '@/pages/admin/BatchDetail';
 import FacultyDirectory from '@/pages/admin/FacultyDirectory';
 import AttendanceBoard from '@/pages/admin/AttendanceBoard';
 import FeeManagement from '@/pages/admin/FeeManagement';
@@ -57,6 +58,7 @@ function AppRoutes() {
         <Route path="students" element={<StudentDirectory />} />
         <Route path="students/:id" element={<StudentProfile />} />
         <Route path="batches" element={<CoursesBatches />} />
+        <Route path="batches/:id" element={<BatchDetail />} />
         <Route path="faculty" element={<FacultyDirectory />} />
         <Route path="attendance" element={<AttendanceBoard />} />
         <Route path="fees" element={<FeeManagement />} />

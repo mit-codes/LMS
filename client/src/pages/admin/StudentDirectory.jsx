@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Plus, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Search, Plus, ChevronLeft, ChevronRight, X, Filter } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +9,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import toast from 'react-hot-toast';
+
+function useDebounce(value, delay) {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(handler);
+  }, [value, delay]);
+  return debouncedValue;
+}
 
 const statusColors = {
   Active: 'success',
@@ -18,10 +27,12 @@ const statusColors = {
 };
 
 export default function StudentDirectory() {
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const debouncedSearch = useDebounce(searchInput, 400);
   const [statusFilter, setStatusFilter] = useState('');
   const [courseFilter, setCourseFilter] = useState('');
   const [batchFilter, setBatchFilter] = useState('');
+  const [appliedFilters, setAppliedFilters] = useState({ search: '', status: '', course: '', batch: '' });
   const [page, setPage] = useState(1);
   const [showAdmissionModal, setShowAdmissionModal] = useState(false);
   const [newStudent, setNewStudent] = useState({
@@ -41,14 +52,19 @@ export default function StudentDirectory() {
   const courses = coursesData || [];
   const batches = batchesData || [];
 
+  const handleApplyFilters = () => {
+    setAppliedFilters({ search: debouncedSearch, status: statusFilter, course: courseFilter, batch: batchFilter });
+    setPage(1);
+  };
+
   const { data, isLoading } = useQuery({
-    queryKey: ['students', search, statusFilter, courseFilter, batchFilter, page],
+    queryKey: ['students', debouncedSearch, appliedFilters.status, appliedFilters.course, appliedFilters.batch, page],
     queryFn: () => {
       const params = new URLSearchParams();
-      if (search) params.set('search', search);
-      if (statusFilter) params.set('status', statusFilter);
-      if (courseFilter) params.set('courseId', courseFilter);
-      if (batchFilter) params.set('batchId', batchFilter);
+      if (debouncedSearch) params.set('search', debouncedSearch);
+      if (appliedFilters.status) params.set('status', appliedFilters.status);
+      if (appliedFilters.course) params.set('courseId', appliedFilters.course);
+      if (appliedFilters.batch) params.set('batchId', appliedFilters.batch);
       params.set('page', page);
       params.set('limit', 10);
       return api.get(`/students?${params}`).then(r => r);
@@ -124,32 +140,36 @@ export default function StudentDirectory() {
 
       <Card>
         <CardContent className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Search by name, ID, mobile..."
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
                 className="w-full h-9 pl-10 pr-4 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               />
             </div>
-            <Select value={batchFilter} onChange={(e) => { setBatchFilter(e.target.value); setPage(1); }}>
+            <Select value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)}>
               <option value="">All Batches</option>
               {batches.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
             </Select>
-            <Select value={courseFilter} onChange={(e) => { setCourseFilter(e.target.value); setPage(1); }}>
+            <Select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
               <option value="">All Courses</option>
               {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
             </Select>
-            <Select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">Filter by Status</option>
               <option value="Active">Active</option>
               <option value="On Hold">On Hold</option>
               <option value="Completed">Completed</option>
               <option value="Dropped">Dropped</option>
             </Select>
+            <Button variant="default" size="sm" onClick={handleApplyFilters}>
+              <Filter className="w-4 h-4 mr-1" />
+              Apply Filters
+            </Button>
           </div>
         </CardContent>
       </Card>

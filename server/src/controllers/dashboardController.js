@@ -5,7 +5,7 @@ import Batch  from '../models/Batch.js';
 import Payment  from '../models/Payment.js';
 import Installment  from '../models/Installment.js';
 import Attendance  from '../models/Attendance.js';
-import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
+import { successResponse }  from '../utils/apiResponse.js';
 
 const getDashboardStats = asyncHandler(async (req, res) => {
   const now = new Date();
@@ -171,10 +171,36 @@ const getTodayFollowUpList = asyncHandler(async (req, res) => {
   return successResponse(res, "Today's follow-up list fetched", leadsWithLastFollowUp);
 });
 
+const getUpcomingDemos = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  const leads = await Lead.find({
+    "demo.scheduledDate": { $gte: startOfToday },
+    "demo.attended": false,
+    status: { $ne: "Deleted" },
+  })
+    .populate("courseInterested", "name")
+    .sort({ "demo.scheduledDate": 1 })
+    .limit(10);
+
+  const demos = leads.map((lead) => ({
+    _id: lead._id,
+    name: lead.name,
+    mobile: lead.mobile,
+    status: lead.status,
+    courseInterested: lead.courseInterested,
+    demo: lead.demo,
+  }));
+
+  return successResponse(res, "Upcoming demos fetched", demos);
+});
+
 export {
   getDashboardStats,
   getRevenueChart,
   getLeadSourceBreakdown,
   getCourseEnrollmentBreakdown,
   getTodayFollowUpList,
+  getUpcomingDemos,
 };

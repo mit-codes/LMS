@@ -8,8 +8,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [keepSignedIn, setKeepSignedIn] = useState(false);
-  const [mounted] = useState(true);
   const { login, isLoading, error } = useAuthStore();
   const navigate = useNavigate();
 
@@ -39,22 +37,22 @@ export default function LoginPage() {
         </div>
 
         <div className="relative z-10">
-          <div className={`inline-flex items-center gap-2 glass-dark rounded-full px-4 py-2 mb-8 transition-all duration-700 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+          <div className="inline-flex items-center gap-2 glass-dark rounded-full px-4 py-2 mb-8 transition-all duration-700 opacity-100 translate-y-0">
             <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
             <span className="text-white text-sm font-medium tracking-wide">ENROLLING NOW</span>
           </div>
           
-          <h1 className={`text-5xl lg:text-6xl font-bold text-white leading-[1.1] mb-6 transition-all duration-700 delay-200 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+          <h1 className="text-5xl lg:text-6xl font-bold text-white leading-[1.1] mb-6 transition-all duration-700 delay-200 opacity-100 translate-y-0">
             Transform Your<br />
             <span className="text-white/90">IT & Design Skills.</span>
           </h1>
           
-          <p className={`text-white/80 text-lg max-w-md leading-relaxed transition-all duration-700 delay-300 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+          <p className="text-white/80 text-lg max-w-md leading-relaxed transition-all duration-700 delay-300 opacity-100 translate-y-0">
             Master industry-standard tools and techniques with expert-led courses designed for your career growth.
           </p>
 
           {/* Feature Pills */}
-          <div className={`flex flex-wrap gap-3 mt-8 transition-all duration-700 delay-500 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+          <div className="flex flex-wrap gap-3 mt-8 transition-all duration-700 delay-500 opacity-100 translate-y-0">
             {['Expert-Led Training', 'Placement Assistance', 'Hands-on Projects'].map((feature) => (
               <span key={feature} className="inline-flex items-center gap-1.5 bg-white/10 backdrop-blur-sm rounded-full px-4 py-2 text-white/90 text-sm">
                 <Sparkles className="w-3.5 h-3.5" />
@@ -181,16 +179,6 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <label className="flex items-center gap-3 cursor-pointer group">
-              <input
-                type="checkbox"
-                checked={keepSignedIn}
-                onChange={(e) => setKeepSignedIn(e.target.checked)}
-                className="w-4 h-4 rounded border-border text-primary focus:ring-primary transition-colors"
-              />
-              <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">Keep me signed in</span>
-            </label>
-
             <button
               type="submit"
               disabled={isLoading}
@@ -223,7 +211,7 @@ export default function LoginPage() {
           </div>
 
           <p className="mt-4 text-center text-xs text-muted-foreground/60">
-            © 2024 Toptel Skill Academy. All rights reserved.
+            © {new Date().getFullYear()} Toptel Skill Academy. All rights reserved.
           </p>
         </div>
       </div>

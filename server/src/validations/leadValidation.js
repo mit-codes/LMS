@@ -17,7 +17,7 @@ const leadCreateSchema = z.object({
 const leadUpdateSchema = leadCreateSchema.partial();
 
 const followUpSchema = z.object({
-  date: z.string().datetime({ message: "Invalid date format" }).or(z.date()),
+  date: z.string().datetime({ message: "Invalid date format" }).or(z.string().date({ message: "Invalid date format" })).or(z.date()),
   notes: z.string().min(5, "Notes must be at least 5 characters"),
   nextAction: z.string().optional(),
   conductedBy: z.string().optional(),

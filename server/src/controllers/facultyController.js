@@ -1,7 +1,7 @@
-import asyncHandler  from 'express-async-handler';
-import Faculty  from '../models/Faculty.js';
-import Batch  from '../models/Batch.js';
-import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
+import asyncHandler from 'express-async-handler';
+import Faculty from '../models/Faculty.js';
+import Batch from '../models/Batch.js';
+import { successResponse, errorResponse, listResponse } from '../utils/apiResponse.js';
 
 const getAllFaculty = asyncHandler(async (req, res) => {
   const { status, search } = req.query;
@@ -10,30 +10,32 @@ const getAllFaculty = asyncHandler(async (req, res) => {
   if (status) filter.status = status;
   if (search) filter.name = { $regex: search, $options: "i" };
 
-  const faculty = await Faculty.find(filter).sort({ createdAt: -1 });
+  const faculty = await Faculty.find(filter).populate("courses", "name").sort({ createdAt: -1 });
 
-  const facultyWithBatches = await Promise.all(
-    faculty.map(async (f) => {
-      const activeBatches = await Batch.countDocuments({
-        facultyId: f._id,
-        status: { $in: ["Upcoming", "Active"] },
-      });
-      return { ...f.toObject(), activeBatches };
-    })
-  );
+  const batchCounts = await Batch.aggregate([
+    { $match: { status: { $in: ["Upcoming", "Active"] } } },
+    { $unwind: "$facultyIds" },
+    { $group: { _id: "$facultyIds", count: { $sum: 1 } } },
+  ]);
+  const countMap = Object.fromEntries(batchCounts.map(b => [b._id.toString(), b.count]));
+
+  const facultyWithBatches = faculty.map(f => ({
+    ...f.toObject(),
+    activeBatches: countMap[f._id.toString()] || 0,
+  }));
 
   return listResponse(res, "Faculty fetched successfully", facultyWithBatches, facultyWithBatches.length, 1, facultyWithBatches.length);
 });
 
 const getFacultyById = asyncHandler(async (req, res) => {
-  const faculty = await Faculty.findById(req.params.id);
+  const faculty = await Faculty.findById(req.params.id).populate("courses", "name totalFee");
 
   if (!faculty) {
     return errorResponse(res, "Faculty not found", "NOT_FOUND", 404);
   }
 
   const activeBatches = await Batch.find({
-    facultyId: faculty._id,
+    facultyIds: faculty._id,
     status: { $in: ["Upcoming", "Active"] },
   }).populate("courseId", "name");
 
@@ -44,28 +46,43 @@ const getFacultyById = asyncHandler(async (req, res) => {
 });
 
 const createFaculty = asyncHandler(async (req, res) => {
-  const { name, mobile, email, specialization, qualifications, joiningDate } = req.body;
+  const { name, mobile, email, courses, skills, qualifications, joiningDate } = req.body;
 
   if (!name || !mobile) {
     return errorResponse(res, "Name and mobile are required", "VALIDATION_ERROR", 400);
   }
 
-  const facultyData = { name, mobile, email, specialization, qualifications, joiningDate };
+  const facultyData = { name, mobile, email, qualifications, joiningDate };
+
+  if (courses) {
+    facultyData.courses = Array.isArray(courses) ? courses : JSON.parse(courses);
+  }
+
+  if (skills) {
+    facultyData.skills = Array.isArray(skills) ? skills : JSON.parse(skills);
+  }
 
   if (req.file) {
     facultyData.photo = req.file.path;
   }
 
   const faculty = await Faculty.create(facultyData);
+  await faculty.populate("courses", "name");
 
   return successResponse(res, "Faculty created successfully", faculty, 201);
 });
 
 const updateFaculty = asyncHandler(async (req, res) => {
-  const allowedFields = ['name', 'mobile', 'email', 'specialization', 'qualifications', 'joiningDate'];
+  const allowedFields = ['name', 'mobile', 'email', 'courses', 'skills', 'qualifications', 'joiningDate', 'status'];
   const updateData = {};
   allowedFields.forEach(f => {
-    if (req.body[f] !== undefined) updateData[f] = req.body[f];
+    if (req.body[f] !== undefined) {
+      if (f === 'courses') {
+        updateData.courses = Array.isArray(req.body.courses) ? req.body.courses : JSON.parse(req.body.courses);
+      } else {
+        updateData[f] = req.body[f];
+      }
+    }
   });
 
   if (req.file) {
@@ -75,13 +92,34 @@ const updateFaculty = asyncHandler(async (req, res) => {
   const faculty = await Faculty.findByIdAndUpdate(req.params.id, updateData, {
     new: true,
     runValidators: true,
-  });
+  }).populate("courses", "name");
 
   if (!faculty) {
     return errorResponse(res, "Faculty not found", "NOT_FOUND", 404);
   }
 
   return successResponse(res, "Faculty updated successfully", faculty);
+});
+
+const deleteFaculty = asyncHandler(async (req, res) => {
+  const faculty = await Faculty.findById(req.params.id);
+
+  if (!faculty) {
+    return errorResponse(res, "Faculty not found", "NOT_FOUND", 404);
+  }
+
+  const activeBatches = await Batch.countDocuments({
+    facultyIds: faculty._id,
+    status: { $in: ["Upcoming", "Active"] },
+  });
+
+  if (activeBatches > 0) {
+    return errorResponse(res, "Cannot delete faculty with active batches. Remove them from batches first.", "VALIDATION_ERROR", 400);
+  }
+
+  await Faculty.findByIdAndDelete(req.params.id);
+
+  return successResponse(res, "Faculty deleted successfully", null);
 });
 
 const toggleFacultyStatus = asyncHandler(async (req, res) => {
@@ -93,7 +131,7 @@ const toggleFacultyStatus = asyncHandler(async (req, res) => {
 
   if (faculty.status === "Active") {
     const activeBatches = await Batch.countDocuments({
-      facultyId: faculty._id,
+      facultyIds: faculty._id,
       status: { $in: ["Upcoming", "Active"] },
     });
 
@@ -116,5 +154,6 @@ export {
   getFacultyById,
   createFaculty,
   updateFaculty,
+  deleteFaculty,
   toggleFacultyStatus,
 };

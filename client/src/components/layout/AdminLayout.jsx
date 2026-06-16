@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, UserPlus, BookOpen, Calendar, 
   CreditCard, Settings, Bell, HelpCircle, ChevronLeft,
   Search, LogOut, GraduationCap, Menu, X, CheckCircle, 
-  Clock, CreditCard as CreditCardIcon
+  Clock, CreditCard as CreditCardIcon, ChevronDown
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
@@ -19,17 +19,17 @@ const adminNavItems = [
   { to: '/admin/faculty', icon: GraduationCap, label: 'Faculty' },
   { to: '/admin/attendance', icon: Calendar, label: 'Attendance' },
   { to: '/admin/fees', icon: CreditCard, label: 'Fees' },
-  { to: '/admin/settings', icon: Settings, label: 'Settings' },
 ];
 
 export default function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [mounted] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const searchInputRef = useRef(null);
   const notificationRef = useRef(null);
+  const profileRef = useRef(null);
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
@@ -45,6 +45,9 @@ export default function AdminLayout() {
     function handleClickOutside(e) {
       if (notificationRef.current && !notificationRef.current.contains(e.target)) {
         setShowNotifications(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setShowProfileMenu(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -213,26 +216,49 @@ export default function AdminLayout() {
             <button className="p-2 rounded-xl hover:bg-muted transition-colors group hidden sm:flex">
               <HelpCircle className="w-5 h-5 text-muted-foreground group-hover:text-foreground transition-colors" />
             </button>
-            <div className="flex items-center gap-3 pl-3 lg:pl-4 border-l border-border/50">
-              <div className="text-right hidden md:block">
-                <p className="text-sm font-semibold text-foreground">{user?.name || 'Admin'}</p>
-                <p className="text-xs text-muted-foreground">System Administrator</p>
-              </div>
-              <Avatar alt={user?.name || 'Admin'} className="h-9 w-9 ring-2 ring-primary/10" />
+            <div className="relative" ref={profileRef}>
               <button
-                onClick={handleLogout}
-                className="p-2 rounded-xl hover:bg-destructive/10 hover:text-destructive transition-all duration-200 group"
-                title="Logout"
+                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                className="flex items-center gap-3 pl-3 lg:pl-4 border-l border-border/50 hover:bg-muted/50 rounded-xl py-1.5 pr-2 transition-colors"
               >
-                <LogOut className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                <div className="text-right hidden md:block">
+                  <p className="text-sm font-semibold text-foreground">{user?.name || 'Admin'}</p>
+                  <p className="text-xs text-muted-foreground">System Administrator</p>
+                </div>
+                <Avatar alt={user?.name || 'Admin'} className="h-9 w-9 ring-2 ring-primary/10" />
+                <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${showProfileMenu ? 'rotate-180' : ''}`} />
               </button>
+              {showProfileMenu && (
+                <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl border border-border shadow-modal z-50 animate-scale-in overflow-hidden">
+                  <div className="p-4 border-b border-border/50">
+                    <p className="text-sm font-semibold">{user?.name || 'Admin'}</p>
+                    <p className="text-xs text-muted-foreground">{user?.email || 'admin@toptel.com'}</p>
+                  </div>
+                  <div className="py-1">
+                    <button
+                      onClick={() => { navigate('/admin/settings'); setShowProfileMenu(false); }}
+                      className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                    >
+                      <Settings className="w-4 h-4" />
+                      Settings
+                    </button>
+                    <button
+                      onClick={() => { handleLogout(); setShowProfileMenu(false); }}
+                      className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto p-4 lg:p-6 bg-surface">
-          <div className={`transition-all duration-700 ${mounted ? 'opacity-100' : 'opacity-0'}`}>
+          <div className={`transition-all duration-700 opacity-100`}>
             <Outlet />
           </div>
         </main>

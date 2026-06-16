@@ -2,18 +2,19 @@ import Counter  from '../models/Counter.js';
 
 const getOrCreateCounter = async (name, currentYear) => {
   let counter = await Counter.findById(name);
-  if (!counter) {
-    counter = await Counter.create({ _id: name, seq: 1, year: currentYear });
+  if (!counter || counter.year !== currentYear) {
+    counter = await Counter.findOneAndUpdate(
+      { _id: name },
+      { $set: { seq: 1, year: currentYear } },
+      { upsert: true, new: true }
+    );
     return counter;
   }
-  if (counter.year !== currentYear) {
-    counter.seq = 1;
-    counter.year = currentYear;
-    await counter.save();
-    return counter;
-  }
-  counter.seq += 1;
-  await counter.save();
+  counter = await Counter.findByIdAndUpdate(
+    name,
+    { $inc: { seq: 1 } },
+    { new: true }
+  );
   return counter;
 };
 

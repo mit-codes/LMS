@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, ChevronLeft, ChevronRight, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, CheckCircle, XCircle, Clock, BookOpen, Target } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 
 const statusConfig = {
   Present: { color: 'bg-green-100 text-green-700', icon: CheckCircle },
@@ -22,6 +24,15 @@ export default function StudentAttendance() {
     queryKey: ['student-attendance', month, year],
     queryFn: () => api.get(`/students/my/attendance?month=${month}&year=${year}`).then(r => r.data),
   });
+
+  const { data: studentData } = useQuery({
+    queryKey: ['student-profile'],
+    queryFn: () => api.get('/students/my/profile').then(r => r.data),
+  });
+
+  const student = studentData?.student || {};
+  const course = student?.courseId || {};
+  const concepts = course?.concepts || [];
 
   const calendar = attendance?.calendar || [];
   const stats = attendance?.stats || {};
@@ -75,6 +86,60 @@ export default function StudentAttendance() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Topic-wise Attendance */}
+      {concepts.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Target className="w-5 h-5 text-primary" />
+              Topic-wise Attendance
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {concepts.map((concept) => {
+                const conceptSessions = calendar.filter(c => c.topic === concept.name);
+                const totalSessions = conceptSessions.length;
+                const attendedSessions = conceptSessions.filter(c => c.status === 'Present' || c.status === 'Late').length;
+                const percentage = totalSessions > 0 ? (attendedSessions / totalSessions * 100).toFixed(1) : 0;
+                
+                return (
+                  <div key={concept.name} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-muted-foreground" />
+                        <span className="font-medium text-sm">{concept.name}</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs text-muted-foreground">
+                          {attendedSessions}/{totalSessions} sessions
+                        </span>
+                        <Badge variant="secondary" className="text-xs">
+                          {percentage}%
+                        </Badge>
+                      </div>
+                    </div>
+                    <Progress value={percentage} className="h-2" />
+                    {totalSessions > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        {conceptSessions.map(c => {
+                          const date = new Date(c.date);
+                          return (
+                            <span key={c.date} className="inline-block mr-2">
+                              {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Calendar */}
       <Card>
@@ -130,7 +195,14 @@ export default function StudentAttendance() {
                   >
                     <p className="font-medium">{day}</p>
                     {record && (
-                      <p className="text-[10px] mt-0.5">{status}</p>
+                      <div>
+                        <p className="text-[10px] mt-0.5">{status}</p>
+                        {record.topic && (
+                          <p className="text-[9px] mt-0.5 text-muted-foreground flex items-center justify-center gap-1">
+                            <BookOpen className="w-2.5 h-2.5" /> {record.topic}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                 );

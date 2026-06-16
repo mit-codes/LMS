@@ -33,7 +33,7 @@ const leadSchema = new mongoose.Schema(
     demo: {
       scheduledDate: Date,
       scheduledTime: String,
-      mode: { type: String, enum: ["Online", "Offline"] },
+      mode: { type: String, enum: ["Online", "In-Person"] },
       attended: { type: Boolean, default: false },
     },
     followUps: [followUpSchema],

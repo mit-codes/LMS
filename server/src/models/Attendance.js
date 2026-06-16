@@ -3,6 +3,8 @@ import mongoose  from 'mongoose';
 const attendanceRecordSchema = new mongoose.Schema({
   studentId: { type: mongoose.Schema.Types.ObjectId, ref: "Student", required: true },
   status: { type: String, enum: ["Present", "Absent", "Late"], required: true },
+  topic: { type: String, trim: true },
+  conceptId: { type: String },
 });
 
 const attendanceSchema = new mongoose.Schema(
@@ -10,6 +12,8 @@ const attendanceSchema = new mongoose.Schema(
     batchId: { type: mongoose.Schema.Types.ObjectId, ref: "Batch", required: true },
     date: { type: Date, required: true },
     markedBy: { type: String },
+    topic: { type: String, trim: true },
+    conceptId: { type: String },
     records: [attendanceRecordSchema],
   },
   { timestamps: true }

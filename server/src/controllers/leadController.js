@@ -1,15 +1,16 @@
-import asyncHandler  from 'express-async-handler';
-import mongoose  from 'mongoose';
-import Lead  from '../models/Lead.js';
-import User  from '../models/User.js';
-import Student  from '../models/Student.js';
-import Course  from '../models/Course.js';
-import Batch  from '../models/Batch.js';
-import FeeStructure  from '../models/FeeStructure.js';
-import Installment  from '../models/Installment.js';
-import { generateStudentId, generateAdmissionNo }  from '../utils/generateStudentId.js';
+import asyncHandler from 'express-async-handler';
+import mongoose from 'mongoose';
+import Lead from '../models/Lead.js';
+import User from '../models/User.js';
+import Student from '../models/Student.js';
+import Course from '../models/Course.js';
+import Batch from '../models/Batch.js';
+import FeeStructure from '../models/FeeStructure.js';
+import Installment from '../models/Installment.js';
+import { generateStudentId, generateAdmissionNo } from '../utils/generateStudentId.js';
 import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
 import { parseCsvToObjects, generateCsv, escapeCsvValue }  from '../utils/csv.js';
+import { notifyAdmins } from '../utils/createNotification.js';
 
 const getAllLeads = asyncHandler(async (req, res) => {
   const { status, source, courseInterested, isConverted, search, dateFrom, dateTo, page = 1, limit = 20 } = req.query;
@@ -92,6 +93,13 @@ const createLead = asyncHandler(async (req, res) => {
 
   const lead = await Lead.create(leadData);
 
+  notifyAdmins({
+    title: 'New Inquiry',
+    message: `New inquiry from ${lead.name} (${lead.mobile}) — Source: ${lead.source}`,
+    type: 'followup',
+    link: `/admin/crm/${lead._id}`,
+  }).catch(() => {});
+
   return successResponse(res, "Lead created successfully", lead, 201);
 });
 
@@ -170,6 +178,13 @@ const schedulDemo = asyncHandler(async (req, res) => {
 
   await lead.save();
 
+  notifyAdmins({
+    title: 'Demo Scheduled',
+    message: `Demo scheduled for ${lead.name} on ${new Date(scheduledDate).toLocaleDateString('en-IN')} at ${scheduledTime} (${mode})`,
+    type: 'demo',
+    link: `/admin/crm/${lead._id}`,
+  }).catch(() => {});
+
   return successResponse(res, "Demo scheduled successfully", lead);
 });
 
@@ -239,62 +254,68 @@ const convertLead = asyncHandler(async (req, res) => {
     return errorResponse(res, "Installment amounts must equal net payable amount", "VALIDATION_ERROR", 400);
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
+  const studentMobile = mobile || lead.mobile;
+  const studentEmail = email || lead.email;
+
+  const existingStudent = await Student.findOne({ mobile: studentMobile });
+  if (existingStudent) {
+    return errorResponse(res, "A student with this mobile number already exists", "VALIDATION_ERROR", 400);
+  }
+
+  if (studentEmail) {
+    const existingUser = await User.findOne({ email: studentEmail.toLowerCase() });
+    if (existingUser) {
+      return errorResponse(res, "A user with this email already exists", "VALIDATION_ERROR", 400);
+    }
+    const existingStudentByEmail = await Student.findOne({ email: studentEmail.toLowerCase() });
+    if (existingStudentByEmail) {
+      return errorResponse(res, "A student with this email already exists", "VALIDATION_ERROR", 400);
+    }
+  }
+
+  const newStudentId = await generateStudentId();
+  const newAdmissionNo = await generateAdmissionNo();
+  const studentName = (name || lead.name).trim();
+  const defaultPassword = `${studentName.toLowerCase().replace(/\s+/g, '')}@123`;
+
+  let newUser, newStudent, newFeeStructure, batchIncremented = false;
 
   try {
-    const newStudentId = await generateStudentId();
-    const newAdmissionNo = await generateAdmissionNo();
+    newUser = await User.create({
+      name: studentName,
+      email: studentEmail ? studentEmail.toLowerCase() : `${newStudentId.toLowerCase()}@toptel.com`,
+      password: defaultPassword,
+      role: "student",
+    });
 
-    const defaultPassword = `Toptel@${mobile.slice(-4)}`;
+    newStudent = await Student.create({
+      studentId: newStudentId,
+      admissionNumber: newAdmissionNo,
+      userId: newUser._id,
+      leadId: lead._id,
+      name: studentName, dob, gender, mobile: studentMobile, whatsapp, email: studentEmail ? studentEmail.toLowerCase() : undefined,
+      address, qualification, institution, passingYear,
+      parent, emergencyContact,
+      courseId, batchId,
+      enrollmentDate: new Date(),
+      status: "Active",
+    });
 
-    const userDoc = await User.create(
-      [{
-        name,
-        email: email || `${newStudentId.toLowerCase()}@toptel.com`,
-        password: defaultPassword,
-        role: "student",
-      }],
-      { session }
-    );
-    const newUser = userDoc[0];
+    await User.findByIdAndUpdate(newUser._id, { studentRef: newStudent._id });
 
-    const studentDoc = await Student.create(
-      [{
-        studentId: newStudentId,
-        admissionNumber: newAdmissionNo,
-        userId: newUser._id,
-        leadId: lead._id,
-        name, dob, gender, mobile, whatsapp, email,
-        address, qualification, institution, passingYear,
-        parent, emergencyContact,
-        courseId, batchId,
-        enrollmentDate: new Date(),
-        status: "Active",
-      }],
-      { session }
-    );
-    const newStudent = studentDoc[0];
-
-    await User.findByIdAndUpdate(newUser._id, { studentRef: newStudent._id }, { session });
-
-    const feeDoc = await FeeStructure.create(
-      [{
-        studentId: newStudent._id,
-        courseId,
-        totalFee,
-        registrationFee: registrationFee || 0,
-        discount: discount || 0,
-        discountReason,
-        scholarship: scholarship || 0,
-        netPayable,
-        amountPaid: 0,
-        amountPending: netPayable,
-        totalInstallments: installmentPlan.length,
-      }],
-      { session }
-    );
-    const newFeeStructure = feeDoc[0];
+    newFeeStructure = await FeeStructure.create({
+      studentId: newStudent._id,
+      courseId,
+      totalFee,
+      registrationFee: registrationFee || 0,
+      discount: discount || 0,
+      discountReason,
+      scholarship: scholarship || 0,
+      netPayable,
+      amountPaid: 0,
+      amountPending: netPayable,
+      totalInstallments: installmentPlan.length,
+    });
 
     const installmentDocs = installmentPlan.map((inst) => ({
       feeStructureId: newFeeStructure._id,
@@ -304,28 +325,32 @@ const convertLead = asyncHandler(async (req, res) => {
       dueDate: inst.dueDate,
       status: "Pending",
     }));
-    await Installment.insertMany(installmentDocs, { session });
+    await Installment.insertMany(installmentDocs);
 
-    await Batch.findByIdAndUpdate(batchId, { $inc: { enrolledCount: 1 } }, { session });
+    await Batch.findByIdAndUpdate(batchId, { $inc: { enrolledCount: 1 } });
+    batchIncremented = true;
 
-    await Lead.findByIdAndUpdate(
-      req.params.id,
-      {
-        isConverted: true,
-        convertedAt: new Date(),
-        convertedStudentId: newStudent._id,
-        status: "Converted",
-      },
-      { session }
-    );
+    await Lead.findByIdAndUpdate(req.params.id, {
+      isConverted: true,
+      convertedAt: new Date(),
+      convertedStudentId: newStudent._id,
+      status: "Converted",
+    });
 
-    await session.commitTransaction();
+    console.log(`[CONVERSION] ${studentName} (${newStudentId}) - Email: ${newUser.email}`);
+
+    notifyAdmins({
+      title: 'Lead Converted',
+      message: `${studentName} (${newStudentId}) converted from lead to student`,
+      type: 'admission',
+      link: `/admin/students/${newStudent._id}`,
+    }).catch(() => {});
 
     return successResponse(
       res,
       "Lead converted to admission successfully",
       {
-        student: { _id: newStudent._id, studentId: newStudentId, admissionNumber: newAdmissionNo, name },
+        student: { _id: newStudent._id, studentId: newStudentId, admissionNumber: newAdmissionNo, name: studentName },
         loginCredentials: {
           email: newUser.email,
           password: defaultPassword,
@@ -335,10 +360,11 @@ const convertLead = asyncHandler(async (req, res) => {
       201
     );
   } catch (err) {
-    await session.abortTransaction();
+    if (newFeeStructure) await FeeStructure.findByIdAndDelete(newFeeStructure._id).catch(() => {});
+    if (newStudent) await Student.findByIdAndDelete(newStudent._id).catch(() => {});
+    if (newUser) await User.findByIdAndDelete(newUser._id).catch(() => {});
+    if (batchIncremented) await Batch.findByIdAndUpdate(batchId, { $inc: { enrolledCount: -1 } }).catch(() => {});
     throw err;
-  } finally {
-    session.endSession();
   }
 });
 

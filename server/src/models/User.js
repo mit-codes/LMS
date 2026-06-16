@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true },
     role: { type: String, enum: ["admin", "student"], required: true },
     studentRef: { type: mongoose.Schema.Types.ObjectId, ref: "Student", default: null },
+    photo: { type: String, default: null },
     isActive: { type: Boolean, default: true },
     lastLogin: { type: Date, default: null },
     resetPasswordToken: { type: String },

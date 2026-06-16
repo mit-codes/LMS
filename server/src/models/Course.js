@@ -1,5 +1,11 @@
 import mongoose  from 'mongoose';
 
+const conceptSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  order: { type: Number, default: 0 },
+  isCompleted: { type: Boolean, default: false },
+});
+
 const courseSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -14,6 +20,7 @@ const courseSchema = new mongoose.Schema(
     registrationFee: { type: Number, default: 0 },
     isCertificateEligible: { type: Boolean, default: true },
     status: { type: String, enum: ["Active", "Inactive", "Archived"], default: "Active" },
+    concepts: [conceptSchema],
   },
   { timestamps: true }
 );

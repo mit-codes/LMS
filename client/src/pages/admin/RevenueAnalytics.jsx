@@ -17,7 +17,7 @@ export default function RevenueAnalytics() {
 
   const { data: revenueData, isLoading } = useQuery({
     queryKey: ['revenue-stats', year],
-    queryFn: () => api.get('/fees/revenue').then(r => r.data),
+    queryFn: () => api.get(`/fees/revenue?year=${year}`).then(r => r.data),
   });
 
   const monthlyData = revenueData?.monthlyBreakdown?.map(m => ({

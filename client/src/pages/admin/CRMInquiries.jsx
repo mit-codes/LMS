@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
@@ -12,6 +12,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import toast from 'react-hot-toast';
+
+function useDebounce(value, delay) {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(handler);
+  }, [value, delay]);
+  return debouncedValue;
+}
 
 const statusColors = {
   New: 'new',
@@ -38,14 +47,21 @@ const sourceIcons = {
 
 export default function CRMInquiries() {
   const [view, setView] = useState('list');
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const debouncedSearch = useDebounce(searchInput, 400);
   const [statusFilter, setStatusFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [courseFilter, setCourseFilter] = useState('');
+  const [appliedFilters, setAppliedFilters] = useState({ search: '', status: '', source: '', course: '' });
   const [page, setPage] = useState(1);
   const [showNewLeadModal, setShowNewLeadModal] = useState(false);
   const [newLead, setNewLead] = useState({ name: '', mobile: '', email: '', whatsapp: '', source: 'Website', courseInterested: '', notes: '' });
   const queryClient = useQueryClient();
+
+  const handleApplyFilters = () => {
+    setAppliedFilters({ search: debouncedSearch, status: statusFilter, source: sourceFilter, course: courseFilter });
+    setPage(1);
+  };
 
   const { data: coursesData } = useQuery({
     queryKey: ['courses-list'],
@@ -66,21 +82,21 @@ export default function CRMInquiries() {
 
   const handleCreateLead = (e) => {
     e.preventDefault();
-    if (!newLead.name || !newLead.mobile || !newLead.source) {
-      toast.error('Name, mobile, and source are required');
+    if (!newLead.name || !newLead.mobile || !newLead.email || !newLead.source) {
+      toast.error('Name, mobile, email, and source are required');
       return;
     }
     createLeadMutation.mutate(newLead);
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ['leads', search, statusFilter, sourceFilter, courseFilter, page],
+    queryKey: ['leads', debouncedSearch, appliedFilters.status, appliedFilters.source, appliedFilters.course, page],
     queryFn: () => {
       const params = new URLSearchParams();
-      if (search) params.set('search', search);
-      if (statusFilter) params.set('status', statusFilter);
-      if (sourceFilter) params.set('source', sourceFilter);
-      if (courseFilter) params.set('courseInterested', courseFilter);
+      if (debouncedSearch) params.set('search', debouncedSearch);
+      if (appliedFilters.status) params.set('status', appliedFilters.status);
+      if (appliedFilters.source) params.set('source', appliedFilters.source);
+      if (appliedFilters.course) params.set('courseInterested', appliedFilters.course);
       params.set('page', page);
       params.set('limit', 10);
       return api.get(`/leads?${params}`).then(r => r);
@@ -108,28 +124,7 @@ export default function CRMInquiries() {
           <h1 className="text-2xl font-bold text-foreground">Inquiry & CRM Pipeline</h1>
           <p className="text-muted-foreground">Manage and track potential students through your admissions funnel.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex bg-surface rounded-lg p-1">
-            <button
-              onClick={() => setView('list')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                view === 'list' ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground'
-              }`}
-            >
-              <List className="w-4 h-4" />
-              List View
-            </button>
-            <button
-              onClick={() => setView('kanban')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                view === 'kanban' ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-              Kanban View
-            </button>
-          </div>
-        </div>
+
       </div>
 
       {/* Filters */}
@@ -140,19 +135,17 @@ export default function CRMInquiries() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Search by name, phone, or email..."
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Search by name, phone..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
                 className="w-full h-9 pl-10 pr-4 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               />
             </div>
-            <Select value={courseFilter} onChange={(e) => { setCourseFilter(e.target.value); setPage(1); }}>
+            <Select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
               <option value="">Course: All</option>
-              <option value="fullstack">Full Stack Dev</option>
-              <option value="design">Graphic Design</option>
-              <option value="marketing">Digital Marketing</option>
+              {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
             </Select>
-            <Select value={sourceFilter} onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }}>
+            <Select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
               <option value="">Lead Source: All</option>
               <option value="Website">Website</option>
               <option value="Walk-In">Walk-In</option>
@@ -162,7 +155,7 @@ export default function CRMInquiries() {
               <option value="Google Ads">Google Ads</option>
               <option value="Referral">Referral</option>
             </Select>
-            <Select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">Status: All</option>
               <option value="New">New</option>
               <option value="Contacted">Contacted</option>
@@ -172,12 +165,51 @@ export default function CRMInquiries() {
               <option value="Interested">Interested</option>
               <option value="Converted">Converted</option>
             </Select>
-            <Button variant="outline" size="sm">
-              <Filter className="w-4 h-4" />
+            <Button variant="default" size="sm" onClick={handleApplyFilters}>
+              <Filter className="w-4 h-4 mr-1" />
+              Apply Filters
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => {
+              setSearchInput('');
+              setStatusFilter('');
+              setSourceFilter('');
+              setCourseFilter('');
+              setAppliedFilters({ search: '', status: '', source: '', course: '' });
+              setPage(1);
+            }}>
+              Clear Filters
             </Button>
           </div>
         </CardContent>
       </Card>
+
+      {/* View Toggle + New Inquiry */}
+      <div className="flex items-center justify-between">
+        <div className="flex bg-surface rounded-lg p-1">
+          <button
+            onClick={() => setView('list')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              view === 'list' ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground'
+            }`}
+          >
+            <List className="w-4 h-4" />
+            List View
+          </button>
+          <button
+            onClick={() => setView('kanban')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              view === 'kanban' ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground'
+            }`}
+          >
+            <LayoutGrid className="w-4 h-4" />
+            Kanban View
+          </button>
+        </div>
+        <Button onClick={() => setShowNewLeadModal(true)}>
+          <Plus className="w-4 h-4 mr-2" />
+          New Inquiry
+        </Button>
+      </div>
 
       {/* List View */}
       {view === 'list' && (
@@ -331,15 +363,6 @@ export default function CRMInquiries() {
         </div>
       )}
 
-      {/* New Inquiry FAB */}
-      <button
-        onClick={() => setShowNewLeadModal(true)}
-        className="fixed bottom-6 left-6 md:left-[280px] flex items-center gap-2 bg-primary hover:bg-primary-hover text-white px-6 py-3 rounded-xl shadow-lg transition-colors font-medium z-20"
-      >
-        <Plus className="w-5 h-5" />
-        New Inquiry
-      </button>
-
       {/* New Lead Modal */}
       {showNewLeadModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowNewLeadModal(false)}>
@@ -375,8 +398,8 @@ export default function CRMInquiries() {
                   </Select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Email</label>
-                  <Input type="email" value={newLead.email} onChange={e => setNewLead(p => ({ ...p, email: e.target.value }))} placeholder="email@example.com" />
+                  <label className="block text-sm font-medium mb-1">Email *</label>
+                  <Input type="email" value={newLead.email} onChange={e => setNewLead(p => ({ ...p, email: e.target.value }))} placeholder="email@example.com" required />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">WhatsApp</label>
