@@ -1,10 +1,12 @@
 import { cn } from "@/lib/utils";
 
-function Card({ className, ...props }) {
+function Card({ className, hover = false, ...props }) {
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-card text-card-foreground shadow-card",
+        "rounded-xl border border-border/60 bg-card text-card-foreground shadow-soft",
+        "transition-all duration-350 ease-apple",
+        hover && "card-hover",
         className
       )}
       {...props}
@@ -14,14 +16,14 @@ function Card({ className, ...props }) {
 
 function CardHeader({ className, ...props }) {
   return (
-    <div className={cn("flex flex-col space-y-1.5 p-6", className)} {...props} />
+    <div className={cn("flex flex-col space-y-1.5 p-5 pb-3", className)} {...props} />
   );
 }
 
 function CardTitle({ className, ...props }) {
   return (
     <h3
-      className={cn("text-lg font-semibold leading-none tracking-tight", className)}
+      className={cn("font-heading text-base font-semibold leading-none tracking-tight", className)}
       {...props}
     />
   );
@@ -29,17 +31,17 @@ function CardTitle({ className, ...props }) {
 
 function CardDescription({ className, ...props }) {
   return (
-    <p className={cn("text-sm text-muted-foreground", className)} {...props} />
+    <p className={cn("text-sm text-muted-foreground/80", className)} {...props} />
   );
 }
 
 function CardContent({ className, ...props }) {
-  return <div className={cn("p-6 pt-0", className)} {...props} />;
+  return <div className={cn("p-5 pt-0", className)} {...props} />;
 }
 
 function CardFooter({ className, ...props }) {
   return (
-    <div className={cn("flex items-center p-6 pt-0", className)} {...props} />
+    <div className={cn("flex items-center p-5 pt-0", className)} {...props} />
   );
 }
 
