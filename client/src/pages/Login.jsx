@@ -62,7 +62,7 @@ export default function LoginPage() {
           </div>
         </div>
         
-        <div className={`relative z-10 flex items-center gap-6 text-white/60 text-sm transition-all duration-700 delay-700 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+        <div className="relative z-10 flex items-center gap-6 text-white/60 text-sm transition-all duration-700 delay-700 opacity-100 translate-y-0">
           <span className="hover:text-white/90 cursor-pointer transition-colors">Privacy</span>
           <span className="w-1 h-1 bg-white/40 rounded-full" />
           <span className="hover:text-white/90 cursor-pointer transition-colors">Terms</span>
@@ -76,7 +76,7 @@ export default function LoginPage() {
         {/* Subtle Background Pattern */}
         <div className="absolute inset-0 pattern-dots opacity-[0.02]" />
         
-        <div className={`w-full max-w-md relative z-10 transition-all duration-700 delay-300 ${mounted ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-8'}`}>
+        <div className="w-full max-w-md relative z-10 transition-all duration-700 delay-300 opacity-100 translate-x-0">
           {/* Mobile Logo */}
           <div className="lg:hidden flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center shadow-glow">
