@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { IndianRupee, TrendingUp, Calendar, BarChart3, Download } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
@@ -30,11 +31,16 @@ export default function RevenueAnalytics() {
   const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Revenue Analytics</h1>
-          <p className="text-muted-foreground">Track your academy's financial performance and trends.</p>
+          <h1 className="text-2xl font-display font-bold text-foreground">Revenue Analytics</h1>
+          <p className="text-sm text-muted-foreground/60">Track your academy's financial performance and trends.</p>
         </div>
         <Button variant="outline" onClick={() => {
           const csv = [['Month', 'Revenue']].concat(monthlyData.map(d => [d.fullName, d.revenue])).map(r => r.join(',')).join('\n');
@@ -136,12 +142,12 @@ export default function RevenueAnalytics() {
             <ResponsiveContainer width="100%" height={350}>
               {chartType === 'bar' ? (
                 <BarChart data={monthlyData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
                   <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
                   <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
                   <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
                     contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                  <Bar dataKey="revenue" fill="#046bd2" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="revenue" fill="#235347" radius={[4, 4, 0, 0]} />
                 </BarChart>
               ) : (
                 <LineChart data={monthlyData}>
@@ -150,7 +156,7 @@ export default function RevenueAnalytics() {
                   <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
                   <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
                     contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                  <Line type="monotone" dataKey="revenue" stroke="#046bd2" strokeWidth={2} dot={{ fill: '#046bd2', r: 4 }} />
+                  <Line type="monotone" dataKey="revenue" stroke="#235347" strokeWidth={2} dot={{ fill: '#235347', r: 4 }} />
                 </LineChart>
               )}
             </ResponsiveContainer>
@@ -159,6 +165,6 @@ export default function RevenueAnalytics() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 }

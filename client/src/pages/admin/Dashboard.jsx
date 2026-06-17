@@ -3,11 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Users, Calendar, IndianRupee, UserPlus, TrendingUp,
   Plus, CheckCircle, CreditCard, BarChart3, ChevronRight,
-  Activity, Target, Zap, ArrowUpRight, ArrowDownRight
+  Activity, Target, Zap, ArrowUpRight, ArrowDownRight,
+  Clock, Download
 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarStack } from '@/components/ui/avatar';
+import { SemiCircleProgress } from '@/components/ui/progress';
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -24,12 +28,18 @@ function formatCurrency(amount) {
   }).format(amount);
 }
 
-const statCards = [
-  { key: 'leads', icon: Users, gradient: 'from-forest-500 to-forest-600', iconBg: 'bg-white/15' },
-  { key: 'demos', icon: Calendar, gradient: 'from-accent to-accent/80', iconBg: 'bg-forest-900/10' },
-  { key: 'students', icon: UserPlus, gradient: 'from-forest-400 to-forest-500', iconBg: 'bg-white/15' },
-  { key: 'revenue', icon: IndianRupee, gradient: 'from-forest-700 to-forest-800', iconBg: 'bg-white/15' },
-];
+const container = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.06 }
+  }
+};
+
+const item = {
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } }
+};
 
 export default function AdminDashboard() {
   const { data: stats, isLoading } = useQuery({
@@ -54,149 +64,176 @@ export default function AdminDashboard() {
   }
 
   const statsData = [
-    { label: 'Total Inquiries', value: stats?.leads?.total || 0, subtext: `${stats?.leads?.conversionRate || 0}% conversion`, change: '+12%', positive: true },
-    { label: "Today's Demos", value: stats?.todayActivities?.demosScheduled || 0, subtext: 'Scheduled demos', change: '+3', positive: true },
-    { label: 'Active Students', value: stats?.admissions?.activeStudents || 0, subtext: `${stats?.admissions?.thisMonth || 0} this month`, change: '+8%', positive: true },
-    { label: 'Monthly Revenue', value: formatCurrency(stats?.revenue?.thisMonth || 0), subtext: 'Fees collected', change: '+15%', positive: true },
+    { label: 'Total Inquiries', value: stats?.leads?.total || 0, subtext: `${stats?.leads?.conversionRate || 0}% conversion`, change: '+12%', positive: true, icon: Users },
+    { label: "Today's Demos", value: stats?.todayActivities?.demosScheduled || 0, subtext: 'Scheduled demos', change: '+3', positive: true, icon: Calendar },
+    { label: 'Active Students', value: stats?.admissions?.activeStudents || 0, subtext: `${stats?.admissions?.thisMonth || 0} this month`, change: '+8%', positive: true, icon: UserPlus },
+    { label: 'Monthly Revenue', value: formatCurrency(stats?.revenue?.thisMonth || 0), subtext: 'Fees collected', change: '+15%', positive: true, icon: IndianRupee },
   ];
 
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
   return (
-    <div className="space-y-8">
+    <motion.div
+      variants={container}
+      initial="hidden"
+      animate="show"
+      className="space-y-6"
+    >
       {/* Header */}
-      <div className="animate-fade-in-up">
-        <h1 className="text-3xl font-display font-bold text-gradient-dark">{getGreeting()}, Admin</h1>
-        <p className="text-muted-foreground/70 mt-1.5">Here's your academy's performance overview for today.</p>
-      </div>
+      <motion.div variants={item} className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold text-foreground">{getGreeting()}, Admin</h1>
+          <p className="text-sm text-muted-foreground/60 mt-1">Here's your academy's performance overview.</p>
+        </div>
+        <div className="hidden md:flex items-center gap-2 text-sm text-muted-foreground/60">
+          <Calendar className="w-4 h-4" />
+          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
+        </div>
+      </motion.div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {statCards.map((card, index) => (
-          <Card
-            key={card.key}
-            hover
-            className={`animate-fade-in-up stagger-${Math.min(index + 1, 8)} overflow-hidden border-0`}
-          >
-            <div className={`absolute inset-0 bg-gradient-to-br ${card.gradient} opacity-[0.03]`} />
-            <CardContent className="p-5 relative">
-              <div className="flex items-start justify-between mb-4">
-                <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${card.gradient} flex items-center justify-center shadow-soft ${card.iconBg}`}>
-                  <card.icon className="w-5 h-5 text-white" />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {statsData.map((stat, index) => (
+          <motion.div key={stat.label} variants={item}>
+            <Card className={`overflow-hidden ${index === 0 ? 'bg-gradient-to-br from-hero to-hero-deeper border-0' : ''}`}>
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${index === 0 ? 'bg-white/15' : 'bg-primary/8'}`}>
+                    <stat.icon className={`w-5 h-5 ${index === 0 ? 'text-white' : 'text-primary'}`} />
+                  </div>
+                  {index === 0 ? (
+                    <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+                      <ArrowUpRight className="w-4 h-4 text-white" />
+                    </div>
+                  ) : (
+                    <Badge variant="trend" className="text-[10px]">
+                      <ArrowUpRight className="w-3 h-3 mr-0.5" />
+                      {stat.change}
+                    </Badge>
+                  )}
                 </div>
-                <Badge variant={statsData[index].positive ? 'success' : 'destructive'} className="text-[10px] font-semibold px-2 py-0.5">
-                  {statsData[index].positive ? <ArrowUpRight className="w-3 h-3 mr-0.5" /> : <ArrowDownRight className="w-3 h-3 mr-0.5" />}
-                  {statsData[index].change}
-                </Badge>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground/70 mb-1">{statsData[index].label}</p>
-                <p className="text-2xl font-display font-bold text-foreground">{statsData[index].value}</p>
-                <p className="text-xs text-muted-foreground/50 mt-1">{statsData[index].subtext}</p>
-              </div>
-            </CardContent>
-          </Card>
+                <p className={`text-[11px] font-medium mb-1 ${index === 0 ? 'text-white/60' : 'text-muted-foreground/60'}`}>{stat.label}</p>
+                <p className={`text-3xl font-display font-bold ${index === 0 ? 'text-white' : 'text-foreground'}`}>{stat.value}</p>
+                <p className={`text-[11px] mt-2 flex items-center gap-1 ${index === 0 ? 'text-white/50' : 'text-muted-foreground/50'}`}>
+                  <span className="inline-block w-1 h-1 rounded-full bg-current" />
+                  {stat.subtext}
+                </p>
+              </CardContent>
+            </Card>
+          </motion.div>
         ))}
       </div>
 
       {/* Quick Actions */}
-      <Card className="animate-fade-in-up stagger-5 overflow-hidden">
-        <CardContent className="p-6">
-          <h3 className="font-heading font-semibold text-base mb-5 flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary/8 flex items-center justify-center">
+      <motion.div variants={item}>
+        <Card className="overflow-hidden">
+          <CardContent className="p-5">
+            <h3 className="font-heading font-semibold text-sm mb-4 flex items-center gap-2">
               <Zap className="w-4 h-4 text-primary" />
+              Quick Actions
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { to: '/admin/crm', icon: Plus, label: 'New Inquiry', color: 'text-primary', bg: 'bg-primary/8 hover:bg-primary/12' },
+                { to: '/admin/attendance', icon: CheckCircle, label: 'Mark Attendance', color: 'text-accent', bg: 'bg-accent/10 hover:bg-accent/18' },
+                { to: '/admin/fees', icon: CreditCard, label: 'Collect Payment', color: 'text-orange-600', bg: 'bg-orange-50 hover:bg-orange-100' },
+                { to: '/admin/revenue', icon: BarChart3, label: 'Fee Report', color: 'text-forest-700', bg: 'bg-forest-50 hover:bg-forest-100' },
+              ].map((action) => (
+                <Link
+                  key={action.to}
+                  to={action.to}
+                  className={`flex items-center gap-3 p-3.5 rounded-xl ${action.bg} transition-all duration-200 ease-apple group hover:shadow-soft`}
+                >
+                  <action.icon className={`w-5 h-5 ${action.color} group-hover:scale-110 transition-transform duration-200`} />
+                  <span className="text-sm font-medium text-foreground">{action.label}</span>
+                </Link>
+              ))}
             </div>
-            Quick Actions
-          </h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              { to: '/admin/crm', icon: Plus, label: 'New Inquiry', color: 'text-primary', bg: 'bg-primary/8 hover:bg-primary/12' },
-              { to: '/admin/attendance', icon: CheckCircle, label: 'Mark Attendance', color: 'text-accent', bg: 'bg-accent/10 hover:bg-accent/18' },
-              { to: '/admin/fees', icon: CreditCard, label: 'Collect Payment', color: 'text-orange-600', bg: 'bg-orange-50 hover:bg-orange-100' },
-              { to: '/admin/revenue', icon: BarChart3, label: 'Fee Report', color: 'text-forest-700', bg: 'bg-forest-50 hover:bg-forest-100' },
-            ].map((action) => (
-              <Link
-                key={action.to}
-                to={action.to}
-                className={`flex items-center gap-3 p-4 rounded-xl ${action.bg} transition-all duration-300 ease-apple group hover:shadow-soft`}
-              >
-                <action.icon className={`w-5 h-5 ${action.color} group-hover:scale-110 transition-transform duration-200`} />
-                <span className="text-sm font-medium text-foreground">{action.label}</span>
-              </Link>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </motion.div>
 
       {/* Bottom Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Revenue Chart Placeholder */}
-        <Card className="lg:col-span-2 animate-fade-in-up stagger-6 overflow-hidden">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="font-heading font-semibold text-base flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-primary/8 flex items-center justify-center">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Chart Area */}
+        <motion.div variants={item} className="lg:col-span-2">
+          <Card className="overflow-hidden h-full">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between mb-5">
+                <h3 className="font-heading font-semibold text-sm flex items-center gap-2">
                   <Activity className="w-4 h-4 text-primary" />
-                </div>
-                Enrollment Trends
-              </h3>
-              <Badge variant="secondary" className="text-xs">Last 6 Months</Badge>
-            </div>
-            <div className="h-64 flex items-center justify-center rounded-2xl border border-border/30 bg-gradient-to-br from-muted/20 to-muted/40">
-              <div className="text-center">
-                <BarChart3 className="w-12 h-12 text-primary/20 mx-auto mb-3" />
-                <p className="text-muted-foreground/60 text-sm">Revenue chart will be rendered here</p>
+                  Enrollment Trends
+                </h3>
+                <Badge variant="secondary" className="text-xs">Last 6 Months</Badge>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+              {/* Simple bar chart visualization */}
+              <div className="h-48 flex items-end gap-2 px-2">
+                {[65, 45, 80, 55, 70, 90].map((height, i) => (
+                  <div key={i} className="flex-1 flex flex-col items-center gap-2">
+                    <div
+                      className="w-full rounded-t-lg transition-all duration-500 ease-apple"
+                      style={{
+                        height: `${height}%`,
+                        background: i === 5
+                          ? 'linear-gradient(180deg, #235347, #163832)'
+                          : `repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(142, 182, 155, 0.15) 3px, rgba(142, 182, 155, 0.15) 6px), #e8f0ea`,
+                      }}
+                    />
+                    <span className="text-[10px] text-muted-foreground/60">{monthNames[i]}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
 
         {/* Upcoming Demos */}
-        <Card className="animate-fade-in-up stagger-7 overflow-hidden">
-          <CardContent className="p-6">
-            <h3 className="font-heading font-semibold text-base mb-5 flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-primary/8 flex items-center justify-center">
+        <motion.div variants={item}>
+          <Card className="overflow-hidden h-full">
+            <CardContent className="p-5">
+              <h3 className="font-heading font-semibold text-sm mb-4 flex items-center gap-2">
                 <Target className="w-4 h-4 text-primary" />
-              </div>
-              Upcoming Demos
-            </h3>
-            <div className="space-y-3">
-              {upcomingDemos?.slice(0, 4).map((lead, i) => {
-                const demoDate = lead.demo?.scheduledDate ? new Date(lead.demo.scheduledDate) : new Date();
-                const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                return (
-                  <Link
-                    to={`/admin/crm/${lead._id}`}
-                    key={lead._id || i}
-                    className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/40 transition-all duration-250 ease-apple group"
-                  >
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary/8 to-primary/4 flex flex-col items-center justify-center group-hover:scale-105 transition-transform duration-200 border border-primary/5">
-                      <span className="text-[9px] text-primary/60 font-medium uppercase leading-none">{monthNames[demoDate.getMonth()]}</span>
-                      <span className="text-base font-bold text-primary leading-none">{demoDate.getDate()}</span>
+                Upcoming Demos
+              </h3>
+              <div className="space-y-2.5">
+                {upcomingDemos?.slice(0, 4).map((lead, i) => {
+                  const demoDate = lead.demo?.scheduledDate ? new Date(lead.demo.scheduledDate) : new Date();
+                  return (
+                    <Link
+                      to={`/admin/crm/${lead._id}`}
+                      key={lead._id || i}
+                      className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/30 transition-all duration-200 ease-apple group"
+                    >
+                      <div className="w-11 h-11 rounded-xl bg-primary/8 flex flex-col items-center justify-center group-hover:bg-primary/12 transition-colors border border-primary/5">
+                        <span className="text-[8px] text-primary/50 font-medium uppercase leading-none">{monthNames[demoDate.getMonth()]}</span>
+                        <span className="text-sm font-bold text-primary leading-none mt-0.5">{demoDate.getDate()}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate">{lead.name}</p>
+                        <p className="text-[11px] text-muted-foreground/55 truncate">{lead.courseInterested?.name || 'N/A'} {lead.demo?.scheduledTime ? `• ${lead.demo.scheduledTime}` : ''}</p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary group-hover:translate-x-0.5 transition-all duration-200" />
+                    </Link>
+                  );
+                })}
+                {!upcomingDemos?.length && (
+                  <div className="text-center py-8">
+                    <div className="w-12 h-12 rounded-full bg-muted/40 flex items-center justify-center mx-auto mb-3">
+                      <Calendar className="w-5 h-5 text-muted-foreground/35" />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">{lead.name}</p>
-                      <p className="text-xs text-muted-foreground/60 truncate">{lead.courseInterested?.name || 'N/A'} {lead.demo?.scheduledTime ? `• ${lead.demo.scheduledTime}` : ''}</p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all duration-200" />
-                  </Link>
-                );
-              })}
-              {!upcomingDemos?.length && (
-                <div className="text-center py-8">
-                  <div className="w-12 h-12 rounded-full bg-muted/40 flex items-center justify-center mx-auto mb-3">
-                    <Calendar className="w-5 h-5 text-muted-foreground/40" />
+                    <p className="text-sm text-muted-foreground/55">No upcoming demos</p>
                   </div>
-                  <p className="text-sm text-muted-foreground/60">No upcoming demos</p>
-                </div>
+                )}
+              </div>
+              {upcomingDemos?.length > 0 && (
+                <Link to="/admin/crm" className="block mt-3 text-center text-xs text-primary font-medium hover:text-primary-hover transition-colors duration-200">
+                  View All →
+                </Link>
               )}
-            </div>
-            {upcomingDemos?.length > 0 && (
-              <Link to="/admin/crm" className="block mt-4 text-center text-sm text-primary font-medium hover:text-primary-hover transition-colors duration-200">
-                View All →
-              </Link>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </motion.div>
       </div>
-    </div>
+    </motion.div>
   );
 }

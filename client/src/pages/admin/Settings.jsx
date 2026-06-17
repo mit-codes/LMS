@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { User, Lock } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,10 +35,15 @@ export default function AdminSettings() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5 max-w-2xl"
+    >
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Settings</h1>
-        <p className="text-muted-foreground">Manage your account settings and preferences.</p>
+        <h1 className="text-2xl font-display font-bold text-foreground">Settings</h1>
+        <p className="text-sm text-muted-foreground/60">Manage your account settings and preferences.</p>
       </div>
 
       {/* Profile Info */}
@@ -108,6 +114,6 @@ export default function AdminSettings() {
           </form>
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 }

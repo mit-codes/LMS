@@ -2,7 +2,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors duration-200 ease-apple focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors duration-200 ease-apple focus:outline-none",
   {
     variants: {
       variant: {
@@ -20,6 +20,7 @@ const badgeVariants = cva(
         converted: "border-transparent bg-emerald-50 text-emerald-600",
         pending: "border-transparent bg-amber-50 text-amber-600",
         accent: "border-transparent bg-accent/15 text-primary",
+        trend: "border-transparent bg-primary text-primary-foreground text-[10px] font-semibold px-2 py-0.5",
       },
     },
     defaultVariants: {

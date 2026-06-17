@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { 
+import { motion } from 'framer-motion';
+import {
   Phone, Mail, MessageSquare, Calendar, Edit,
   Share2, UserPlus, Clock, CheckCircle, X, 
   ChevronDown, AlertTriangle

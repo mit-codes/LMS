@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Save, Filter, Edit, BookOpen } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -128,10 +129,15 @@ export default function AttendanceBoard() {
   });
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Daily Attendance Board</h1>
-        <p className="text-muted-foreground">Mark and manage student attendance records for ongoing batches.</p>
+        <h1 className="text-2xl font-display font-bold text-foreground">Daily Attendance Board</h1>
+        <p className="text-sm text-muted-foreground/60">Mark and manage student attendance records for ongoing batches.</p>
       </div>
 
       {/* Filter Bar */}
@@ -345,6 +351,6 @@ export default function AttendanceBoard() {
           </CardContent>
         </Card>
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { IndianRupee, Download, Clock } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -28,9 +29,14 @@ export default function StudentFees() {
   }
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Fee Ledger</h1>
+        <h1 className="text-2xl font-display font-bold text-foreground">Fee Ledger</h1>
         <p className="text-muted-foreground">View your fee structure, installments, and payment history.</p>
       </div>
 
@@ -148,6 +154,6 @@ export default function StudentFees() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </motion.div>
   );
 }

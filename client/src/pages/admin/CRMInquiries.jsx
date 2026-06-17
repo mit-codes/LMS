@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { 
+import {
   Search, Plus, Filter, ChevronLeft, ChevronRight,
   LayoutGrid, List, Eye, X
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -106,39 +107,39 @@ export default function CRMInquiries() {
   const leads = data?.data || [];
   const pagination = data?.pagination || {};
 
-  const getInitials = (name) => {
-    return name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || '??';
-  };
-
+  const getInitials = (name) => name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || '??';
   const getAvatarColor = (name) => {
     const colors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500', 'bg-pink-500', 'bg-teal-500'];
-    const index = name?.charCodeAt(0) % colors.length || 0;
-    return colors[index];
+    return colors[name?.charCodeAt(0) % colors.length || 0];
   };
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Inquiry & CRM Pipeline</h1>
-          <p className="text-muted-foreground">Manage and track potential students through your admissions funnel.</p>
+          <h1 className="text-2xl font-display font-bold text-foreground">Inquiry & CRM Pipeline</h1>
+          <p className="text-sm text-muted-foreground/60">Manage and track potential students through your admissions funnel.</p>
         </div>
-
       </div>
 
       {/* Filters */}
-      <Card>
+      <Card className="overflow-hidden">
         <CardContent className="p-4">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
               <input
                 type="text"
                 placeholder="Search by name, phone..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full h-9 pl-10 pr-4 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                className="w-full h-9 pl-10 pr-4 rounded-xl border border-border/50 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all duration-200"
               />
             </div>
             <Select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
@@ -146,7 +147,7 @@ export default function CRMInquiries() {
               {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
             </Select>
             <Select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
-              <option value="">Lead Source: All</option>
+              <option value="">Source: All</option>
               <option value="Website">Website</option>
               <option value="Walk-In">Walk-In</option>
               <option value="WhatsApp">WhatsApp</option>
@@ -159,25 +160,19 @@ export default function CRMInquiries() {
               <option value="">Status: All</option>
               <option value="New">New</option>
               <option value="Contacted">Contacted</option>
-              <option value="Follow-up Pending">Follow-up Pending</option>
+              <option value="Follow-up Pending">Follow-up</option>
               <option value="Demo Scheduled">Demo Scheduled</option>
-              <option value="Demo Attended">Demo Attended</option>
               <option value="Interested">Interested</option>
               <option value="Converted">Converted</option>
             </Select>
             <Button variant="default" size="sm" onClick={handleApplyFilters}>
-              <Filter className="w-4 h-4 mr-1" />
-              Apply Filters
+              <Filter className="w-4 h-4 mr-1" /> Apply
             </Button>
-            <Button variant="outline" size="sm" onClick={() => {
-              setSearchInput('');
-              setStatusFilter('');
-              setSourceFilter('');
-              setCourseFilter('');
-              setAppliedFilters({ search: '', status: '', source: '', course: '' });
-              setPage(1);
+            <Button variant="ghost" size="sm" onClick={() => {
+              setSearchInput(''); setStatusFilter(''); setSourceFilter(''); setCourseFilter('');
+              setAppliedFilters({ search: '', status: '', source: '', course: '' }); setPage(1);
             }}>
-              Clear Filters
+              Clear
             </Button>
           </div>
         </CardContent>
@@ -185,92 +180,81 @@ export default function CRMInquiries() {
 
       {/* View Toggle + New Inquiry */}
       <div className="flex items-center justify-between">
-        <div className="flex bg-surface rounded-lg p-1">
+        <div className="flex bg-muted/40 rounded-xl p-1">
           <button
             onClick={() => setView('list')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-              view === 'list' ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground'
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+              view === 'list' ? 'bg-white text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <List className="w-4 h-4" />
-            List View
+            <List className="w-4 h-4" /> List View
           </button>
           <button
             onClick={() => setView('kanban')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-              view === 'kanban' ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground'
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+              view === 'kanban' ? 'bg-white text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <LayoutGrid className="w-4 h-4" />
-            Kanban View
+            <LayoutGrid className="w-4 h-4" /> Kanban View
           </button>
         </div>
         <Button onClick={() => setShowNewLeadModal(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          New Inquiry
+          <Plus className="w-4 h-4 mr-2" /> New Inquiry
         </Button>
       </div>
 
       {/* List View */}
       {view === 'list' && (
-        <Card>
+        <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-border bg-surface/50">
-                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Name</th>
-                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Contact</th>
-                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Course</th>
-                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Source</th>
-                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
-                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Created</th>
-                  <th className="text-right p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</th>
+                <tr className="border-b-0">
+                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Name</th>
+                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Contact</th>
+                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Course</th>
+                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Source</th>
+                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Status</th>
+                  <th className="text-left p-4 text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Created</th>
+                  <th className="text-right p-4 text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {isLoading ? (
-                  <tr>
-                    <td colSpan="7" className="p-8 text-center text-muted-foreground">
-                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto" />
-                    </td>
-                  </tr>
+                  <tr><td colSpan="7" className="p-8 text-center">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto" />
+                  </td></tr>
                 ) : leads.length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="p-8 text-center text-muted-foreground">
-                      No leads found
-                    </td>
-                  </tr>
+                  <tr><td colSpan="7" className="p-8 text-center text-muted-foreground/60">No leads found</td></tr>
                 ) : (
                   leads.map((lead) => (
-                    <tr key={lead._id} className="border-b border-border hover:bg-surface/50 transition-colors">
+                    <tr key={lead._id} className="border-b border-border/30 hover:bg-muted/20 transition-colors duration-200">
                       <td className="p-4">
                         <Link to={`/admin/crm/${lead._id}`} className="flex items-center gap-3">
-                          <div className={`w-10 h-10 rounded-full ${getAvatarColor(lead.name)} flex items-center justify-center text-white text-sm font-semibold`}>
+                          <div className={`w-9 h-9 rounded-full ${getAvatarColor(lead.name)} flex items-center justify-center text-white text-xs font-semibold`}>
                             {getInitials(lead.name)}
                           </div>
                           <div>
                             <p className="font-medium text-sm">{lead.name}</p>
-                            <p className="text-xs text-muted-foreground">ID: #{lead._id?.slice(-4)}</p>
+                            <p className="text-[11px] text-muted-foreground/55">#{lead._id?.slice(-4)}</p>
                           </div>
                         </Link>
                       </td>
                       <td className="p-4">
                         <p className="text-sm">{lead.mobile}</p>
-                        {lead.email && <p className="text-xs text-muted-foreground">{lead.email}</p>}
+                        {lead.email && <p className="text-[11px] text-muted-foreground/55">{lead.email}</p>}
                       </td>
                       <td className="p-4 text-sm">{lead.courseInterested?.name || 'N/A'}</td>
                       <td className="p-4">
-                        <div className="flex items-center gap-2">
-                          <span>{sourceIcons[lead.source] || '📋'}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm">{sourceIcons[lead.source] || '📋'}</span>
                           <span className="text-sm">{lead.source}</span>
                         </div>
                       </td>
                       <td className="p-4">
-                        <Badge variant={statusColors[lead.status] || 'secondary'}>
-                          {lead.status}
-                        </Badge>
+                        <Badge variant={statusColors[lead.status] || 'secondary'}>{lead.status}</Badge>
                       </td>
-                      <td className="p-4 text-sm text-muted-foreground">
+                      <td className="p-4 text-sm text-muted-foreground/60">
                         {new Date(lead.createdAt).toLocaleDateString()}
                       </td>
                       <td className="p-4 text-right">
@@ -284,37 +268,21 @@ export default function CRMInquiries() {
               </tbody>
             </table>
           </div>
-          {/* Pagination */}
           {pagination.pages > 1 && (
-            <div className="flex items-center justify-between p-4 border-t border-border">
-              <p className="text-sm text-muted-foreground">
-                Showing {((page - 1) * 10) + 1}–{Math.min(page * 10, pagination.total)} of {pagination.total} leads
+            <div className="flex items-center justify-between p-4 border-t border-border/30">
+              <p className="text-sm text-muted-foreground/60">
+                Showing {((page - 1) * 10) + 1}–{Math.min(page * 10, pagination.total)} of {pagination.total}
               </p>
               <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                >
+                <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
                   <ChevronLeft className="w-4 h-4" />
                 </Button>
                 {Array.from({ length: Math.min(pagination.pages, 3) }, (_, i) => i + 1).map((p) => (
-                  <Button
-                    key={p}
-                    variant={p === page ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setPage(p)}
-                  >
+                  <Button key={p} variant={p === page ? 'default' : 'outline'} size="sm" onClick={() => setPage(p)}>
                     {p}
                   </Button>
                 ))}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage(p => Math.min(pagination.pages, p + 1))}
-                  disabled={page === pagination.pages}
-                >
+                <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(pagination.pages, p + 1))} disabled={page === pagination.pages}>
                   <ChevronRight className="w-4 h-4" />
                 </Button>
               </div>
@@ -334,21 +302,21 @@ export default function CRMInquiries() {
                   {leads.filter(l => l.status === status).length}
                 </Badge>
               </div>
-              <div className="space-y-3 min-h-[200px]">
+              <div className="space-y-2.5 min-h-[200px]">
                 {leads.filter(l => l.status === status).map((lead) => (
                   <Link to={`/admin/crm/${lead._id}`} key={lead._id}>
-                    <Card className="hover:shadow-card-hover transition-shadow cursor-pointer">
-                      <CardContent className="p-4">
-                        <div className="flex items-center gap-3 mb-2">
+                    <Card hover className="cursor-pointer">
+                      <CardContent className="p-3.5">
+                        <div className="flex items-center gap-2.5 mb-2">
                           <div className={`w-8 h-8 rounded-full ${getAvatarColor(lead.name)} flex items-center justify-center text-white text-xs font-semibold`}>
                             {getInitials(lead.name)}
                           </div>
-                          <div>
-                            <p className="font-medium text-sm">{lead.name}</p>
-                            <p className="text-xs text-muted-foreground">{lead.mobile}</p>
+                          <div className="min-w-0">
+                            <p className="font-medium text-sm truncate">{lead.name}</p>
+                            <p className="text-[11px] text-muted-foreground/55">{lead.mobile}</p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/55">
                           <span>{lead.courseInterested?.name || 'N/A'}</span>
                           <span>•</span>
                           <span>{lead.source}</span>
@@ -364,75 +332,90 @@ export default function CRMInquiries() {
       )}
 
       {/* New Lead Modal */}
-      {showNewLeadModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowNewLeadModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border">
-              <h2 className="text-lg font-bold">New Inquiry</h2>
-              <button onClick={() => setShowNewLeadModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateLead} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-sm font-medium mb-1">Full Name *</label>
-                  <Input value={newLead.name} onChange={e => setNewLead(p => ({ ...p, name: e.target.value }))} placeholder="Enter full name" required />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Mobile *</label>
-                  <Input value={newLead.mobile} onChange={e => setNewLead(p => ({ ...p, mobile: e.target.value }))} placeholder="98XXXXXXXX" required />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Source *</label>
-                  <Select value={newLead.source} onChange={e => setNewLead(p => ({ ...p, source: e.target.value }))}>
-                    <option value="Website">Website</option>
-                    <option value="Walk-In">Walk-In</option>
-                    <option value="WhatsApp">WhatsApp</option>
-                    <option value="Facebook">Facebook</option>
-                    <option value="Instagram">Instagram</option>
-                    <option value="Google Ads">Google Ads</option>
-                    <option value="Referral">Referral</option>
-                    <option value="JustDial">JustDial</option>
-                    <option value="Other">Other</option>
-                  </Select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Email *</label>
-                  <Input type="email" value={newLead.email} onChange={e => setNewLead(p => ({ ...p, email: e.target.value }))} placeholder="email@example.com" required />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">WhatsApp</label>
-                  <Input value={newLead.whatsapp} onChange={e => setNewLead(p => ({ ...p, whatsapp: e.target.value }))} placeholder="98XXXXXXXX" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Course Interested</label>
-                  <Select value={newLead.courseInterested} onChange={e => setNewLead(p => ({ ...p, courseInterested: e.target.value }))}>
-                    <option value="">Select course</option>
-                    {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                  </Select>
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-sm font-medium mb-1">Notes</label>
-                  <textarea
-                    value={newLead.notes}
-                    onChange={e => setNewLead(p => ({ ...p, notes: e.target.value }))}
-                    placeholder="Additional notes..."
-                    className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:border-primary"
-                    rows={3}
-                  />
-                </div>
+      <AnimatePresence>
+        {showNewLeadModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+            onClick={() => setShowNewLeadModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-6 border-b border-border/30">
+                <h2 className="text-lg font-heading font-bold">New Inquiry</h2>
+                <button onClick={() => setShowNewLeadModal(false)} className="p-2 rounded-xl hover:bg-muted/50 transition-colors">
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setShowNewLeadModal(false)}>Cancel</Button>
-                <Button type="submit" disabled={createLeadMutation.isPending}>
-                  {createLeadMutation.isPending ? 'Creating...' : 'Create Inquiry'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+              <form onSubmit={handleCreateLead} className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2">
+                    <label className="block text-sm font-medium mb-1.5">Full Name *</label>
+                    <Input value={newLead.name} onChange={e => setNewLead(p => ({ ...p, name: e.target.value }))} placeholder="Enter full name" required />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">Mobile *</label>
+                    <Input value={newLead.mobile} onChange={e => setNewLead(p => ({ ...p, mobile: e.target.value }))} placeholder="98XXXXXXXX" required />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">Source *</label>
+                    <Select value={newLead.source} onChange={e => setNewLead(p => ({ ...p, source: e.target.value }))}>
+                      <option value="Website">Website</option>
+                      <option value="Walk-In">Walk-In</option>
+                      <option value="WhatsApp">WhatsApp</option>
+                      <option value="Facebook">Facebook</option>
+                      <option value="Instagram">Instagram</option>
+                      <option value="Google Ads">Google Ads</option>
+                      <option value="Referral">Referral</option>
+                      <option value="JustDial">JustDial</option>
+                      <option value="Other">Other</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">Email *</label>
+                    <Input type="email" value={newLead.email} onChange={e => setNewLead(p => ({ ...p, email: e.target.value }))} placeholder="email@example.com" required />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">WhatsApp</label>
+                    <Input value={newLead.whatsapp} onChange={e => setNewLead(p => ({ ...p, whatsapp: e.target.value }))} placeholder="98XXXXXXXX" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-sm font-medium mb-1.5">Course Interested</label>
+                    <Select value={newLead.courseInterested} onChange={e => setNewLead(p => ({ ...p, courseInterested: e.target.value }))}>
+                      <option value="">Select course</option>
+                      {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                    </Select>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-sm font-medium mb-1.5">Notes</label>
+                    <textarea
+                      value={newLead.notes}
+                      onChange={e => setNewLead(p => ({ ...p, notes: e.target.value }))}
+                      placeholder="Additional notes..."
+                      className="flex min-h-[60px] w-full rounded-xl border border-border/60 bg-white px-3.5 py-2.5 text-sm placeholder:text-muted-foreground/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all duration-200 resize-none"
+                      rows={3}
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-3 pt-4 border-t border-border/30">
+                  <Button type="button" variant="outline" onClick={() => setShowNewLeadModal(false)}>Cancel</Button>
+                  <Button type="submit" disabled={createLeadMutation.isPending}>
+                    {createLeadMutation.isPending ? 'Creating...' : 'Create Inquiry'}
+                  </Button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }

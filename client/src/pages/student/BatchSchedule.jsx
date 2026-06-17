@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Calendar, Clock, MapPin, Users } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -33,9 +34,14 @@ export default function BatchSchedule() {
   const fullDays = batch.days || [];
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Batch Schedule</h1>
+        <h1 className="text-2xl font-display font-bold text-foreground">Batch Schedule</h1>
         <p className="text-muted-foreground">View your batch timings, faculty, and schedule details.</p>
       </div>
 
@@ -164,6 +170,6 @@ export default function BatchSchedule() {
           </CardContent>
         </Card>
       )}
-    </div>
+    </motion.div>
   );
 }

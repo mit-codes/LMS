@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { User, MapPin, GraduationCap, Users, AlertCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +30,12 @@ export default function StudentMyProfile() {
   const getInitials = (name) => name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || '??';
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       {/* Header Card */}
       <Card>
         <CardContent className="p-6">
@@ -206,6 +212,6 @@ export default function StudentMyProfile() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </motion.div>
   );
 }

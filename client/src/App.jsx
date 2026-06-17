@@ -1,6 +1,7 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
+import { AnimatePresence } from 'framer-motion';
 import AdminLayout from '@/components/layout/AdminLayout';
 import StudentLayout from '@/components/layout/StudentLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -37,53 +38,57 @@ const queryClient = new QueryClient({
   },
 });
 
-function AppRoutes() {
+function AnimatedRoutes() {
+  const location = useLocation();
+
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/" element={<HomePage />} />
+    <AnimatePresence mode="wait">
+      <Routes location={location} key={location.pathname}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/" element={<HomePage />} />
 
-      {/* Admin Routes */}
-      <Route
-        path="/admin"
-        element={
-          <ProtectedRoute allowedRoles={['admin']}>
-            <AdminLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route path="dashboard" element={<AdminDashboard />} />
-        <Route path="crm" element={<CRMInquiries />} />
-        <Route path="crm/:id" element={<LeadDetail />} />
-        <Route path="students" element={<StudentDirectory />} />
-        <Route path="students/:id" element={<StudentProfile />} />
-        <Route path="batches" element={<CoursesBatches />} />
-        <Route path="batches/:id" element={<BatchDetail />} />
-        <Route path="faculty" element={<FacultyDirectory />} />
-        <Route path="attendance" element={<AttendanceBoard />} />
-        <Route path="fees" element={<FeeManagement />} />
-        <Route path="revenue" element={<RevenueAnalytics />} />
-        <Route path="settings" element={<AdminSettings />} />
-      </Route>
+        {/* Admin Routes */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <AdminLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="crm" element={<CRMInquiries />} />
+          <Route path="crm/:id" element={<LeadDetail />} />
+          <Route path="students" element={<StudentDirectory />} />
+          <Route path="students/:id" element={<StudentProfile />} />
+          <Route path="batches" element={<CoursesBatches />} />
+          <Route path="batches/:id" element={<BatchDetail />} />
+          <Route path="faculty" element={<FacultyDirectory />} />
+          <Route path="attendance" element={<AttendanceBoard />} />
+          <Route path="fees" element={<FeeManagement />} />
+          <Route path="revenue" element={<RevenueAnalytics />} />
+          <Route path="settings" element={<AdminSettings />} />
+        </Route>
 
-      {/* Student Routes */}
-      <Route
-        path="/student"
-        element={
-          <ProtectedRoute allowedRoles={['student']}>
-            <StudentLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route path="dashboard" element={<StudentDashboard />} />
-        <Route path="profile" element={<StudentMyProfile />} />
-        <Route path="attendance" element={<StudentAttendance />} />
-        <Route path="fees" element={<StudentFees />} />
-        <Route path="schedule" element={<StudentSchedule />} />
-      </Route>
+        {/* Student Routes */}
+        <Route
+          path="/student"
+          element={
+            <ProtectedRoute allowedRoles={['student']}>
+              <StudentLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="dashboard" element={<StudentDashboard />} />
+          <Route path="profile" element={<StudentMyProfile />} />
+          <Route path="attendance" element={<StudentAttendance />} />
+          <Route path="fees" element={<StudentFees />} />
+          <Route path="schedule" element={<StudentSchedule />} />
+        </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AnimatePresence>
   );
 }
 
@@ -91,7 +96,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <AppRoutes />
+        <AnimatedRoutes />
         <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
       </BrowserRouter>
     </QueryClientProvider>

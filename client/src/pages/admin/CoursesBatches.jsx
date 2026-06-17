@@ -219,10 +219,15 @@ export default function CoursesBatches() {
   const isCoursePending = createCourseMutation.isPending || updateCourseMutation.isPending;
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Courses & Batch Allocation</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">Courses & Batch Allocation</h1>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={() => { setEditingCourse(null); setNewCourse({ name: '', category: 'TECHNOLOGY', durationValue: '3', durationUnit: 'months', totalFee: '', concepts: [] }); setShowCourseModal(true); }}>
@@ -268,7 +273,7 @@ export default function CoursesBatches() {
                         </button>
                       </div>
                     </div>
-                    <h3 className="text-lg font-bold mb-3">{course.name}</h3>
+                    <h3 className="text-lg font-display font-bold mb-3">{course.name}</h3>
                     <div className="flex items-center gap-6 text-sm">
                       <div className="flex items-center gap-1.5 text-muted-foreground">
                         <Clock className="w-4 h-4" />{course.duration?.value} {course.duration?.unit}
@@ -682,6 +687,6 @@ export default function CoursesBatches() {
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { IndianRupee, ChevronLeft, ChevronRight, AlertTriangle, Clock, X } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -80,10 +81,15 @@ export default function FeeManagement() {
   };
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Fee Management</h1>
-        <p className="text-muted-foreground">Track payments, record installments, and manage student fees.</p>
+        <h1 className="text-2xl font-display font-bold text-foreground">Fee Management</h1>
+        <p className="text-sm text-muted-foreground/60">Track payments, record installments, and manage student fees.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -258,6 +264,6 @@ export default function FeeManagement() {
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -4,9 +4,8 @@ function Card({ className, hover = false, ...props }) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-border/60 bg-card text-card-foreground shadow-soft",
-        "transition-all duration-350 ease-apple",
-        hover && "card-hover",
+        "rounded-2xl bg-white shadow-card transition-all duration-300 ease-apple",
+        hover && "hover:shadow-card-hover hover:-translate-y-0.5 cursor-pointer",
         className
       )}
       {...props}
@@ -16,7 +15,7 @@ function Card({ className, hover = false, ...props }) {
 
 function CardHeader({ className, ...props }) {
   return (
-    <div className={cn("flex flex-col space-y-1.5 p-5 pb-3", className)} {...props} />
+    <div className={cn("flex flex-col space-y-1.5 p-6 pb-3", className)} {...props} />
   );
 }
 
@@ -31,17 +30,17 @@ function CardTitle({ className, ...props }) {
 
 function CardDescription({ className, ...props }) {
   return (
-    <p className={cn("text-sm text-muted-foreground/80", className)} {...props} />
+    <p className={cn("text-sm text-muted-foreground/70", className)} {...props} />
   );
 }
 
 function CardContent({ className, ...props }) {
-  return <div className={cn("p-5 pt-0", className)} {...props} />;
+  return <div className={cn("p-6 pt-0", className)} {...props} />;
 }
 
 function CardFooter({ className, ...props }) {
   return (
-    <div className={cn("flex items-center p-5 pt-0", className)} {...props} />
+    <div className={cn("flex items-center p-6 pt-0", className)} {...props} />
   );
 }
 

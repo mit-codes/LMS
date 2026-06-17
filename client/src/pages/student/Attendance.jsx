@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Calendar, ChevronLeft, ChevronRight, CheckCircle, XCircle, Clock, BookOpen, Target } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -53,9 +54,14 @@ export default function StudentAttendance() {
   const firstDay = new Date(year, month - 1, 1).getDay();
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       <div>
-        <h1 className="text-2xl font-bold text-foreground">My Attendance</h1>
+        <h1 className="text-2xl font-display font-bold text-foreground">My Attendance</h1>
         <p className="text-muted-foreground">Track your attendance across all sessions.</p>
       </div>
 
@@ -221,6 +227,6 @@ export default function StudentAttendance() {
           </div>
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 }

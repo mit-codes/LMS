@@ -9,7 +9,7 @@ function Table({ className, ...props }) {
 }
 
 function TableHeader({ className, ...props }) {
-  return <thead className={cn("[&_tr]:border-b border-border/40", className)} {...props} />;
+  return <thead className={cn("[&_tr]:border-b-0", className)} {...props} />;
 }
 
 function TableBody({ className, ...props }) {
@@ -29,7 +29,7 @@ function TableRow({ className, ...props }) {
   return (
     <tr
       className={cn(
-        "border-b border-border/30 transition-colors duration-200 ease-apple hover:bg-muted/40 data-[state=selected]:bg-muted/60",
+        "border-b border-border/30 transition-colors duration-200 ease-apple hover:bg-muted/30 data-[state=selected]:bg-muted/50",
         className
       )}
       {...props}
@@ -41,7 +41,7 @@ function TableHead({ className, ...props }) {
   return (
     <th
       className={cn(
-        "h-11 px-4 text-left align-middle font-medium text-muted-foreground/80 text-xs uppercase tracking-wider [&:has([role=checkbox])]:pr-0",
+        "h-11 px-4 text-left align-middle font-medium text-muted-foreground/70 text-xs uppercase tracking-wider [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

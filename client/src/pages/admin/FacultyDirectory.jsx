@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Mail, Phone, BookOpen, X, Pencil, Trash2, Check } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -143,11 +144,16 @@ export default function FacultyDirectory() {
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Faculty Directory</h1>
-          <p className="text-muted-foreground">Manage teaching staff and their course assignments.</p>
+          <h1 className="text-2xl font-display font-bold text-foreground">Faculty Directory</h1>
+          <p className="text-sm text-muted-foreground/60">Manage teaching staff and their course assignments.</p>
         </div>
         <Button onClick={openCreate}>
           <Plus className="w-4 h-4 mr-2" />
@@ -368,6 +374,6 @@ export default function FacultyDirectory() {
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }
