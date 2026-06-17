@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
   Phone, Mail, MessageSquare, Calendar, Edit,
-  Share2, UserPlus, Clock, CheckCircle, X, 
+  Share2, UserPlus, Clock, CheckCircle, X,
   ChevronDown, AlertTriangle
 } from 'lucide-react';
 import api from '@/lib/api';
@@ -213,6 +214,17 @@ export default function LeadDetail() {
     setShowEditModal(true);
   };
 
+  useEffect(() => {
+    if (showEditModal || showStatusModal || showDemoModal || showConvertModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [showEditModal, showStatusModal, showDemoModal, showConvertModal]);
+
+  const initials = lead?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -229,8 +241,6 @@ export default function LeadDetail() {
       </div>
     );
   }
-
-  const initials = lead.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
 
   return (
     <div className="space-y-6">
@@ -343,21 +353,19 @@ export default function LeadDetail() {
           <div className="flex border-b border-border">
             <button
               onClick={() => setActiveTab('activity')}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === 'activity'
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'activity'
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
             >
               Activity Log
             </button>
             <button
               onClick={() => setActiveTab('followup')}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === 'followup'
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'followup'
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
             >
               Schedule Demo / Follow-up
             </button>
@@ -451,8 +459,8 @@ export default function LeadDetail() {
       </div>
 
       {/* Edit Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowEditModal(false)}>
+      {showEditModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowEditModal(false)}>
           <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">Edit Lead</h2>
@@ -505,12 +513,13 @@ export default function LeadDetail() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Change Status Modal */}
-      {showStatusModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowStatusModal(false)}>
+      {showStatusModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowStatusModal(false)}>
           <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border">
               <h2 className="text-lg font-bold">Change Status</h2>
@@ -523,11 +532,10 @@ export default function LeadDetail() {
                   key={status}
                   onClick={() => updateStatusMutation.mutate(status)}
                   disabled={status === lead.status || updateStatusMutation.isPending}
-                  className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all ${
-                    status === lead.status
-                      ? 'bg-primary/10 text-primary cursor-not-allowed'
-                      : 'hover:bg-muted text-foreground hover:border-primary/20 border border-transparent'
-                  }`}
+                  className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all ${status === lead.status
+                    ? 'bg-primary/10 text-primary cursor-not-allowed'
+                    : 'hover:bg-muted text-foreground hover:border-primary/20 border border-transparent'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span>{status}</span>
@@ -537,12 +545,13 @@ export default function LeadDetail() {
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Schedule Demo Modal */}
-      {showDemoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowDemoModal(false)}>
+      {showDemoModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowDemoModal(false)}>
           <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border">
               <h2 className="text-lg font-bold">Schedule Demo</h2>
@@ -572,12 +581,13 @@ export default function LeadDetail() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Convert to Student Modal */}
-      {showConvertModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowConvertModal(false)}>
+      {showConvertModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowConvertModal(false)}>
           <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">Convert to Student</h2>
@@ -674,7 +684,8 @@ export default function LeadDetail() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

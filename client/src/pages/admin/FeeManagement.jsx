@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { IndianRupee, ChevronLeft, ChevronRight, AlertTriangle, Clock, X } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -56,6 +57,15 @@ export default function FeeManagement() {
   const installments = activeTab === 'pending' ? (pendingData?.data || []) : (overdueData?.data || []);
   const pagination = activeTab === 'pending' ? (pendingData?.pagination || {}) : (overdueData?.pagination || {});
   const isLoading = activeTab === 'pending' ? pendingLoading : overdueLoading;
+
+  useEffect(() => {
+    if (showPaymentModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [showPaymentModal]);
 
   const openPaymentModal = (inst) => {
     setSelectedInstallment(inst);
@@ -122,18 +132,16 @@ export default function FeeManagement() {
       <div className="flex border-b border-border">
         <button
           onClick={() => { setActiveTab('pending'); setPage(1); }}
-          className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-            activeTab === 'pending' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'
-          }`}
+          className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'pending' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'
+            }`}
         >
           <Clock className="w-4 h-4 inline mr-2" />
           Pending Fees
         </button>
         <button
           onClick={() => { setActiveTab('overdue'); setPage(1); }}
-          className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-            activeTab === 'overdue' ? 'border-red-500 text-red-600' : 'border-transparent text-muted-foreground'
-          }`}
+          className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'overdue' ? 'border-red-500 text-red-600' : 'border-transparent text-muted-foreground'
+            }`}
         >
           <AlertTriangle className="w-4 h-4 inline mr-2" />
           Overdue Fees
@@ -215,8 +223,8 @@ export default function FeeManagement() {
       </Card>
 
       {/* Record Payment Modal */}
-      {showPaymentModal && selectedInstallment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowPaymentModal(false)}>
+      {showPaymentModal && selectedInstallment && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in" onClick={() => setShowPaymentModal(false)}>
           <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border">
               <h2 className="text-lg font-bold">Record Payment</h2>
@@ -262,7 +270,8 @@ export default function FeeManagement() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </motion.div>
   );

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Clock, Users, BookOpen, Calendar, MapPin, GraduationCap, Target, Pencil, X, Plus } from 'lucide-react';
@@ -271,7 +272,7 @@ export default function BatchDetail() {
         </Card>
       </div>
 
-      {/* Faculty Info */}
+      {/* Faculty Info — horizontal cards */}
       {(batch.facultyIds?.length > 0 || batch.facultyId) && (
         <Card>
           <CardHeader>
@@ -280,9 +281,9 @@ export default function BatchDetail() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {(batch.facultyIds?.length > 0 ? batch.facultyIds : batch.facultyId ? [batch.facultyId] : []).map((f, i) => (
-                <div key={f._id || i} className="flex items-center gap-4">
+                <div key={f._id || i} className="flex items-start gap-4 p-4 rounded-xl border border-border/10 bg-muted/20 hover:bg-muted/40 transition-all">
                   <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold shrink-0">
                     {f.photo ? (
                       <img src={f.photo} alt={f.name} className="w-full h-full rounded-full object-cover" />
@@ -290,14 +291,12 @@ export default function BatchDetail() {
                       f.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
                     )}
                   </div>
-                  <div>
-                    <p className="font-medium">{f.name}</p>
-                    <p className="text-sm text-muted-foreground">{f.email}</p>
-                    {f.mobile && (
-                      <p className="text-sm text-muted-foreground">{f.mobile}</p>
-                    )}
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm">{f.name}</p>
+                    <p className="text-xs text-muted-foreground/60 truncate">{f.email}</p>
+                    {f.mobile && <p className="text-xs text-muted-foreground/60">{f.mobile}</p>}
                     {f.skills?.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1">
+                      <div className="flex flex-wrap gap-1 mt-1.5">
                         {f.skills.map(s => (
                           <Badge key={s} variant="secondary" className="text-[10px] bg-blue-50 text-blue-700">{s}</Badge>
                         ))}
@@ -426,9 +425,9 @@ export default function BatchDetail() {
       </Card>
 
       {/* Edit Batch Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => { setShowEditModal(false); }}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+      {showEditModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-0  overflow-y-auto" onClick={() => { setShowEditModal(false); }}>
+          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh] border border-border/10" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">Edit Batch</h2>
               <button onClick={() => setShowEditModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
@@ -495,11 +494,10 @@ export default function BatchDetail() {
                 <div className="flex flex-wrap gap-2 mt-1">
                   {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
                     <button key={day} type="button" onClick={() => toggleDay(day)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                        editForm.days.includes(day)
-                          ? 'bg-primary text-white border-primary'
-                          : 'bg-white text-muted-foreground border-border hover:border-primary/30'
-                      }`}>
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${editForm.days.includes(day)
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-white text-muted-foreground border-border hover:border-primary/30'
+                        }`}>
                       {day}
                     </button>
                   ))}
@@ -525,7 +523,8 @@ export default function BatchDetail() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

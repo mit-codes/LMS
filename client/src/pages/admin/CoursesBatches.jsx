@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Clock, IndianRupee, Users, BookOpen, X, Trash2, Pencil, GripVertical } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -218,6 +220,15 @@ export default function CoursesBatches() {
 
   const isCoursePending = createCourseMutation.isPending || updateCourseMutation.isPending;
 
+  useEffect(() => {
+    if (showCourseModal || deletingCourse || showBatchModal || showDeleteModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [showCourseModal, deletingCourse, showBatchModal, showDeleteModal]);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -384,8 +395,8 @@ export default function CoursesBatches() {
       </div>
 
       {/* Create / Edit Course Modal */}
-      {showCourseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={closeCourseModal}>
+      {showCourseModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={closeCourseModal}>
           <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">{editingCourse ? 'Edit Course' : 'Create New Course'}</h2>
@@ -488,12 +499,13 @@ export default function CoursesBatches() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Course Confirmation */}
-      {deletingCourse && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDeletingCourse(null)}>
+      {deletingCourse && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setDeletingCourse(null)}>
           <div className="bg-white rounded-2xl w-full max-w-sm mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
             <div className="p-6 text-center">
               <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
@@ -511,12 +523,13 @@ export default function CoursesBatches() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Create Batch Modal */}
-      {showBatchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => { setShowBatchModal(false); setNewBatch(defaultBatch); }}>
+      {showBatchModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => { setShowBatchModal(false); setNewBatch(defaultBatch); }}>
           <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">Create New Batch</h2>
@@ -632,11 +645,10 @@ export default function CoursesBatches() {
                 <div className="flex flex-wrap gap-2 mt-1">
                   {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
                     <button key={day} type="button" onClick={() => toggleDay(day)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                        newBatch.days.includes(day)
-                          ? 'bg-primary text-white border-primary'
-                          : 'bg-white text-muted-foreground border-border hover:border-primary/30'
-                      }`}>
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${newBatch.days.includes(day)
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-white text-muted-foreground border-border hover:border-primary/30'
+                        }`}>
                       {day}
                     </button>
                   ))}
@@ -662,12 +674,13 @@ export default function CoursesBatches() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Batch Confirmation Modal */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowDeleteModal(null)}>
+      {showDeleteModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowDeleteModal(null)}>
           <div className="bg-white rounded-2xl w-full max-w-sm mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
             <div className="p-6 text-center">
               <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
@@ -685,7 +698,8 @@ export default function CoursesBatches() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </motion.div>
   );

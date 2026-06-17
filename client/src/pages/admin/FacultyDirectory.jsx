@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Mail, Phone, BookOpen, X, Pencil, Trash2, Check } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -141,6 +142,15 @@ export default function FacultyDirectory() {
     return colors[name?.charCodeAt(0) % colors.length || 0];
   };
 
+  useEffect(() => {
+    if (showModal || deletingFaculty) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [showModal, deletingFaculty]);
+
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
@@ -238,8 +248,8 @@ export default function FacultyDirectory() {
       )}
 
       {/* Create / Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={closeModal}>
+      {showModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={closeModal}>
           <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">{editingFaculty ? 'Edit Faculty' : 'Add Faculty Member'}</h2>
@@ -345,12 +355,13 @@ export default function FacultyDirectory() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Confirmation Modal */}
-      {deletingFaculty && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDeletingFaculty(null)}>
+      {deletingFaculty && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setDeletingFaculty(null)}>
           <div className="bg-white rounded-2xl w-full max-w-sm mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
             <div className="p-6 text-center">
               <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
@@ -372,7 +383,8 @@ export default function FacultyDirectory() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </motion.div>
   );
