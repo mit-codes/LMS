@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarStack } from '@/components/ui/avatar';
 import { SemiCircleProgress } from '@/components/ui/progress';
+import { SkeletonDashboard } from '@/components/ui/skeleton';
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -53,14 +54,7 @@ export default function AdminDashboard() {
   });
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-[3px] border-primary/15 border-t-primary rounded-full animate-spin" />
-          <p className="text-sm text-muted-foreground/60 font-medium">Loading dashboard...</p>
-        </div>
-      </div>
-    );
+    return <SkeletonDashboard />;
   }
 
   const statsData = [

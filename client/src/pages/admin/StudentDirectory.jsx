@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Select } from '@/components/ui/select';
 import toast from 'react-hot-toast';
 
@@ -189,9 +190,13 @@ export default function StudentDirectory() {
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan="5" className="p-8 text-center">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto" />
-                </td></tr>
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i}>
+                    <td colSpan="5" className="p-2">
+                      <Skeleton className="h-10 w-full rounded-lg" />
+                    </td>
+                  </tr>
+                ))
               ) : students.length === 0 ? (
                 <tr><td colSpan="5" className="p-8 text-center text-muted-foreground/60">No students found</td></tr>
               ) : (
@@ -272,7 +277,7 @@ export default function StudentDirectory() {
               className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal max-h-[90vh] overflow-y-auto"
               onClick={e => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between p-6 border-b border-border/30 sticky top-0 bg-white z-10">
+              <div className="flex items-center justify-between p-6 border-b border-border/30 sticky top-0 bg-white/80 backdrop-blur-sm z-10">
                 <h2 className="text-lg font-heading font-bold">New Student Admission</h2>
                 <button onClick={() => setShowAdmissionModal(false)} className="p-2 rounded-xl hover:bg-muted/50 transition-colors">
                   <X className="w-5 h-5" />

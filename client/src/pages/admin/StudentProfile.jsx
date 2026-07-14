@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Edit, MapPin, GraduationCap, Users, X, Save } from 'lucide-react';
+import { Edit, MapPin, GraduationCap, Users, X, Save, Calendar, BookOpen, FileText } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import toast from 'react-hot-toast';
 
 const statusColors = {
@@ -23,6 +24,7 @@ export default function StudentProfile() {
   const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
+  const [activeTab, setActiveTab] = useState('profile');
 
   const { data: student, isLoading } = useQuery({
     queryKey: ['student', id],
@@ -167,224 +169,315 @@ export default function StudentProfile() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-primary" />
-              Personal Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              {isEditing ? (
-                <>
-                  <div className="col-span-2">
-                    <label className="text-xs text-muted-foreground">Full Name</label>
-                    <Input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} />
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Date of Birth</label>
-                    <Input type="date" value={editForm.dob} onChange={e => setEditForm(p => ({ ...p, dob: e.target.value }))} />
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Gender</label>
-                    <Select value={editForm.gender} onChange={e => setEditForm(p => ({ ...p, gender: e.target.value }))}>
-                      <option value="">Select</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Mobile</label>
-                    <Input value={editForm.mobile} onChange={e => setEditForm(p => ({ ...p, mobile: e.target.value }))} />
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">WhatsApp</label>
-                    <Input value={editForm.whatsapp} onChange={e => setEditForm(p => ({ ...p, whatsapp: e.target.value }))} />
-                  </div>
-                  <div className="col-span-2">
-                    <label className="text-xs text-muted-foreground">Email</label>
-                    <Input type="email" value={editForm.email} onChange={e => setEditForm(p => ({ ...p, email: e.target.value }))} />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Full Name</p>
-                    <p className="text-sm font-medium">{student.name}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Date of Birth</p>
-                    <p className="text-sm font-medium">{student.dob ? new Date(student.dob).toLocaleDateString() : 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Gender</p>
-                    <p className="text-sm font-medium">{student.gender || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Mobile</p>
-                    <p className="text-sm font-medium">+91 {student.mobile}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">WhatsApp</p>
-                    <p className="text-sm font-medium">{student.whatsapp ? `+91 ${student.whatsapp}` : 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Email</p>
-                    <p className="text-sm font-medium">{student.email || 'N/A'}</p>
-                  </div>
-                </>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+      <Tabs>
+        <TabsList>
+          <TabsTrigger active={activeTab === 'profile'} onClick={() => setActiveTab('profile')}>Profile</TabsTrigger>
+          <TabsTrigger active={activeTab === 'fees'} onClick={() => setActiveTab('fees')}>Fees</TabsTrigger>
+          <TabsTrigger active={activeTab === 'attendance'} onClick={() => setActiveTab('attendance')}>Attendance</TabsTrigger>
+          <TabsTrigger active={activeTab === 'batch'} onClick={() => setActiveTab('batch')}>Batch</TabsTrigger>
+          <TabsTrigger active={activeTab === 'documents'} onClick={() => setActiveTab('documents')}>Documents</TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <GraduationCap className="w-5 h-5 text-primary" />
-              Education Background
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              {isEditing ? (
-                <>
-                  <div className="col-span-2">
-                    <label className="text-xs text-muted-foreground">Qualification</label>
-                    <Input value={editForm.qualification} onChange={e => setEditForm(p => ({ ...p, qualification: e.target.value }))} />
+        {/* Profile Tab */}
+        {activeTab === 'profile' && (
+          <TabsContent>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="w-5 h-5 text-primary" />
+                    Personal Details
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    {isEditing ? (
+                      <>
+                        <div className="col-span-2">
+                          <label className="text-xs text-muted-foreground">Full Name</label>
+                          <Input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} />
+                        </div>
+                        <div>
+                          <label className="text-xs text-muted-foreground">Date of Birth</label>
+                          <Input type="date" value={editForm.dob} onChange={e => setEditForm(p => ({ ...p, dob: e.target.value }))} />
+                        </div>
+                        <div>
+                          <label className="text-xs text-muted-foreground">Gender</label>
+                          <Select value={editForm.gender} onChange={e => setEditForm(p => ({ ...p, gender: e.target.value }))}>
+                            <option value="">Select</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="text-xs text-muted-foreground">Mobile</label>
+                          <Input value={editForm.mobile} onChange={e => setEditForm(p => ({ ...p, mobile: e.target.value }))} />
+                        </div>
+                        <div>
+                          <label className="text-xs text-muted-foreground">WhatsApp</label>
+                          <Input value={editForm.whatsapp} onChange={e => setEditForm(p => ({ ...p, whatsapp: e.target.value }))} />
+                        </div>
+                        <div className="col-span-2">
+                          <label className="text-xs text-muted-foreground">Email</label>
+                          <Input type="email" value={editForm.email} onChange={e => setEditForm(p => ({ ...p, email: e.target.value }))} />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Full Name</p>
+                          <p className="text-sm font-medium">{student.name}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Date of Birth</p>
+                          <p className="text-sm font-medium">{student.dob ? new Date(student.dob).toLocaleDateString() : 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Gender</p>
+                          <p className="text-sm font-medium">{student.gender || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Mobile</p>
+                          <p className="text-sm font-medium">+91 {student.mobile}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">WhatsApp</p>
+                          <p className="text-sm font-medium">{student.whatsapp ? `+91 ${student.whatsapp}` : 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Email</p>
+                          <p className="text-sm font-medium">{student.email || 'N/A'}</p>
+                        </div>
+                      </>
+                    )}
                   </div>
-                  <div className="col-span-2">
-                    <label className="text-xs text-muted-foreground">Institution</label>
-                    <Input value={editForm.institution} onChange={e => setEditForm(p => ({ ...p, institution: e.target.value }))} />
-                  </div>
-                  <div className="col-span-2">
-                    <label className="text-xs text-muted-foreground">Passing Year</label>
-                    <Input value={editForm.passingYear} onChange={e => setEditForm(p => ({ ...p, passingYear: e.target.value }))} />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Qualification</p>
-                    <p className="text-sm font-medium">{student.qualification || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Institution</p>
-                    <p className="text-sm font-medium">{student.institution || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Passing Year</p>
-                    <p className="text-sm font-medium">{student.passingYear || 'N/A'}</p>
-                  </div>
-                </>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+                </CardContent>
+              </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-primary" />
-              Address
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isEditing ? (
-              <div className="space-y-3">
-                <Input value={editForm.address.street} onChange={e => setEditForm(p => ({ ...p, address: { ...p.address, street: e.target.value } }))} placeholder="Street Address" />
-                <div className="grid grid-cols-3 gap-3">
-                  <Input value={editForm.address.city} onChange={e => setEditForm(p => ({ ...p, address: { ...p.address, city: e.target.value } }))} placeholder="City" />
-                  <Input value={editForm.address.state} onChange={e => setEditForm(p => ({ ...p, address: { ...p.address, state: e.target.value } }))} placeholder="State" />
-                  <Input value={editForm.address.pincode} onChange={e => setEditForm(p => ({ ...p, address: { ...p.address, pincode: e.target.value } }))} placeholder="PIN" />
-                </div>
-              </div>
-            ) : student.address ? (
-              <div className="space-y-2">
-                {student.address.street && <p className="text-sm">{student.address.street}</p>}
-                <div className="flex gap-4">
-                  {student.address.city && <p className="text-sm">{student.address.city}</p>}
-                  {student.address.state && <p className="text-sm">{student.address.state}</p>}
-                </div>
-                {student.address.pincode && <p className="text-sm">PIN: {student.address.pincode}</p>}
-              </div>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <GraduationCap className="w-5 h-5 text-primary" />
+                    Education Background
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    {isEditing ? (
+                      <>
+                        <div className="col-span-2">
+                          <label className="text-xs text-muted-foreground">Qualification</label>
+                          <Input value={editForm.qualification} onChange={e => setEditForm(p => ({ ...p, qualification: e.target.value }))} />
+                        </div>
+                        <div className="col-span-2">
+                          <label className="text-xs text-muted-foreground">Institution</label>
+                          <Input value={editForm.institution} onChange={e => setEditForm(p => ({ ...p, institution: e.target.value }))} />
+                        </div>
+                        <div className="col-span-2">
+                          <label className="text-xs text-muted-foreground">Passing Year</label>
+                          <Input value={editForm.passingYear} onChange={e => setEditForm(p => ({ ...p, passingYear: e.target.value }))} />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Qualification</p>
+                          <p className="text-sm font-medium">{student.qualification || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Institution</p>
+                          <p className="text-sm font-medium">{student.institution || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Passing Year</p>
+                          <p className="text-sm font-medium">{student.passingYear || 'N/A'}</p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <MapPin className="w-5 h-5 text-primary" />
+                    Address
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {isEditing ? (
+                    <div className="space-y-3">
+                      <Input value={editForm.address.street} onChange={e => setEditForm(p => ({ ...p, address: { ...p.address, street: e.target.value } }))} placeholder="Street Address" />
+                      <div className="grid grid-cols-3 gap-3">
+                        <Input value={editForm.address.city} onChange={e => setEditForm(p => ({ ...p, address: { ...p.address, city: e.target.value } }))} placeholder="City" />
+                        <Input value={editForm.address.state} onChange={e => setEditForm(p => ({ ...p, address: { ...p.address, state: e.target.value } }))} placeholder="State" />
+                        <Input value={editForm.address.pincode} onChange={e => setEditForm(p => ({ ...p, address: { ...p.address, pincode: e.target.value } }))} placeholder="PIN" />
+                      </div>
+                    </div>
+                  ) : student.address ? (
+                    <div className="space-y-2">
+                      {student.address.street && <p className="text-sm">{student.address.street}</p>}
+                      <div className="flex gap-4">
+                        {student.address.city && <p className="text-sm">{student.address.city}</p>}
+                        {student.address.state && <p className="text-sm">{student.address.state}</p>}
+                      </div>
+                      {student.address.pincode && <p className="text-sm">PIN: {student.address.pincode}</p>}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No address provided</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="w-5 h-5 text-primary" />
+                    Parent / Guardian
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {isEditing ? (
+                    <div className="space-y-3">
+                      <Input value={editForm.parent.name} onChange={e => setEditForm(p => ({ ...p, parent: { ...p.parent, name: e.target.value } }))} placeholder="Parent Name" />
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input value={editForm.parent.relation} onChange={e => setEditForm(p => ({ ...p, parent: { ...p.parent, relation: e.target.value } }))} placeholder="Relation" />
+                        <Input value={editForm.parent.mobile} onChange={e => setEditForm(p => ({ ...p, parent: { ...p.parent, mobile: e.target.value } }))} placeholder="Mobile" />
+                      </div>
+                      <p className="text-xs font-medium text-muted-foreground mt-4">Emergency Contact</p>
+                      <Input value={editForm.emergencyContact.name} onChange={e => setEditForm(p => ({ ...p, emergencyContact: { ...p.emergencyContact, name: e.target.value } }))} placeholder="Emergency Contact Name" />
+                      <Input value={editForm.emergencyContact.mobile} onChange={e => setEditForm(p => ({ ...p, emergencyContact: { ...p.emergencyContact, mobile: e.target.value } }))} placeholder="Emergency Contact Mobile" />
+                    </div>
+                  ) : student.parent?.name ? (
+                    <div className="space-y-3">
+                      <div className="flex justify-between">
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Name</p>
+                          <p className="text-sm font-medium">{student.parent.name}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wider">Relation</p>
+                          <Badge variant="secondary">{student.parent.relation || 'N/A'}</Badge>
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground uppercase tracking-wider">Mobile</p>
+                        <p className="text-sm font-medium">+91 {student.parent.mobile || 'N/A'}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No parent/guardian information</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+        )}
+
+        {/* Fees Tab */}
+        {activeTab === 'fees' && (
+          <TabsContent>
+            {student.installments?.length > 0 ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Fee Installments</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {student.installments.map((inst) => (
+                      <div key={inst._id} className="flex items-center justify-between p-3 rounded-lg border border-border">
+                        <div>
+                          <p className="text-sm font-medium">Installment #{inst.installmentNumber}</p>
+                          <p className="text-xs text-muted-foreground">Due: {new Date(inst.dueDate).toLocaleDateString()}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-semibold">₹{inst.amount?.toLocaleString?.() || inst.amount}</p>
+                          <Badge variant={inst.status === 'Paid' ? 'success' : inst.status === 'Overdue' ? 'destructive' : 'warning'}>
+                            {inst.status}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
             ) : (
-              <p className="text-sm text-muted-foreground">No address provided</p>
+              <Card>
+                <CardContent className="p-12 text-center">
+                  <FileText className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
+                  <p className="text-muted-foreground">No fee installments found for this student.</p>
+                </CardContent>
+              </Card>
             )}
-          </CardContent>
-        </Card>
+          </TabsContent>
+        )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-primary" />
-              Parent / Guardian
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isEditing ? (
-              <div className="space-y-3">
-                <Input value={editForm.parent.name} onChange={e => setEditForm(p => ({ ...p, parent: { ...p.parent, name: e.target.value } }))} placeholder="Parent Name" />
-                <div className="grid grid-cols-2 gap-3">
-                  <Input value={editForm.parent.relation} onChange={e => setEditForm(p => ({ ...p, parent: { ...p.parent, relation: e.target.value } }))} placeholder="Relation" />
-                  <Input value={editForm.parent.mobile} onChange={e => setEditForm(p => ({ ...p, parent: { ...p.parent, mobile: e.target.value } }))} placeholder="Mobile" />
-                </div>
-                <p className="text-xs font-medium text-muted-foreground mt-4">Emergency Contact</p>
-                <Input value={editForm.emergencyContact.name} onChange={e => setEditForm(p => ({ ...p, emergencyContact: { ...p.emergencyContact, name: e.target.value } }))} placeholder="Emergency Contact Name" />
-                <Input value={editForm.emergencyContact.mobile} onChange={e => setEditForm(p => ({ ...p, emergencyContact: { ...p.emergencyContact, mobile: e.target.value } }))} placeholder="Emergency Contact Mobile" />
-              </div>
-            ) : student.parent?.name ? (
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Name</p>
-                    <p className="text-sm font-medium">{student.parent.name}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Relation</p>
-                    <Badge variant="secondary">{student.parent.relation || 'N/A'}</Badge>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wider">Mobile</p>
-                  <p className="text-sm font-medium">+91 {student.parent.mobile || 'N/A'}</p>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No parent/guardian information</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+        {/* Attendance Tab */}
+        {activeTab === 'attendance' && (
+          <TabsContent>
+            <Card>
+              <CardContent className="p-12 text-center">
+                <Calendar className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
+                <p className="text-muted-foreground">Attendance records will appear here.</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">Track daily attendance and topic coverage.</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
 
-      {student.installments?.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Fee Installments</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {student.installments.map((inst) => (
-                <div key={inst._id} className="flex items-center justify-between p-3 rounded-lg border border-border">
-                  <div>
-                    <p className="text-sm font-medium">Installment #{inst.installmentNumber}</p>
-                    <p className="text-xs text-muted-foreground">Due: {new Date(inst.dueDate).toLocaleDateString()}</p>
+        {/* Batch Tab */}
+        {activeTab === 'batch' && (
+          <TabsContent>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
+                    <BookOpen className="w-6 h-6 text-blue-600" />
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm font-semibold">₹{inst.amount?.toLocaleString?.() || inst.amount}</p>
-                    <Badge variant={inst.status === 'Paid' ? 'success' : inst.status === 'Overdue' ? 'destructive' : 'warning'}>
-                      {inst.status}
-                    </Badge>
+                  <div className="flex-1">
+                    <h3 className="font-semibold">{student.batchId?.name || 'No Batch Assigned'}</h3>
+                    {student.batchId && (
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Course</p>
+                          <p className="text-sm font-medium">{student.batchId.courseId?.name || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Start Date</p>
+                          <p className="text-sm font-medium">{student.batchId.startDate ? new Date(student.batchId.startDate).toLocaleDateString() : 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Status</p>
+                          <Badge variant={student.batchId.status === 'Active' ? 'success' : 'secondary'}>{student.batchId.status}</Badge>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Mode</p>
+                          <p className="text-sm font-medium">{student.batchId.mode || 'N/A'}</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+
+        {/* Documents Tab */}
+        {activeTab === 'documents' && (
+          <TabsContent>
+            <Card>
+              <CardContent className="p-12 text-center">
+                <FileText className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
+                <p className="text-muted-foreground">No documents uploaded yet.</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">Upload ID proofs, certificates, and other documents.</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+      </Tabs>
     </div>
   );
 }

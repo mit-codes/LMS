@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import toast from 'react-hot-toast';
 
 const categoryColors = {
@@ -260,8 +262,10 @@ export default function CoursesBatches() {
           </div>
           <div className="space-y-4">
             {coursesLoading ? (
-              <div className="flex items-center justify-center h-32">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+              <div className="space-y-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-24 rounded-2xl" />
+                ))}
               </div>
             ) : courses.length === 0 ? (
               <Card>
@@ -310,8 +314,10 @@ export default function CoursesBatches() {
           </div>
           <div className="space-y-4">
             {batchesLoading ? (
-              <div className="flex items-center justify-center h-32">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+              <div className="space-y-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-24 rounded-2xl" />
+                ))}
               </div>
             ) : batches.length === 0 ? (
               <Card>
@@ -504,28 +510,17 @@ export default function CoursesBatches() {
       )}
 
       {/* Delete Course Confirmation */}
-      {deletingCourse && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setDeletingCourse(null)}>
-          <div className="bg-white rounded-2xl w-full max-w-sm mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
-            <div className="p-6 text-center">
-              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
-                <Trash2 className="w-6 h-6 text-red-600" />
-              </div>
-              <h3 className="text-lg font-bold mb-2">Delete Course</h3>
-              <p className="text-sm text-muted-foreground mb-6">
-                Are you sure you want to delete <strong>{deletingCourse.name}</strong>? This will also affect any batches using this course.
-              </p>
-              <div className="flex gap-3">
-                <Button variant="outline" className="flex-1" onClick={() => setDeletingCourse(null)}>Cancel</Button>
-                <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white" onClick={() => deleteCourseMutation.mutate(deletingCourse._id)} disabled={deleteCourseMutation.isPending}>
-                  {deleteCourseMutation.isPending ? 'Deleting...' : 'Delete'}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <ConfirmDialog
+        open={!!deletingCourse}
+        onOpenChange={(open) => { if (!open) setDeletingCourse(null); }}
+        title="Delete Course"
+        description={<>Are you sure you want to delete <strong>{deletingCourse?.name}</strong>? This will also affect any batches using this course.</>}
+        confirmLabel="Delete"
+        variant="destructive"
+        icon={Trash2}
+        onConfirm={() => deleteCourseMutation.mutate(deletingCourse._id)}
+        loading={deleteCourseMutation.isPending}
+      />
 
       {/* Create Batch Modal */}
       {showBatchModal && createPortal(
@@ -678,29 +673,18 @@ export default function CoursesBatches() {
         document.body
       )}
 
-      {/* Delete Batch Confirmation Modal */}
-      {showDeleteModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowDeleteModal(null)}>
-          <div className="bg-white rounded-2xl w-full max-w-sm mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
-            <div className="p-6 text-center">
-              <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
-                <Trash2 className="w-6 h-6 text-destructive" />
-              </div>
-              <h2 className="text-lg font-bold mb-2">Cancel Batch?</h2>
-              <p className="text-sm text-muted-foreground mb-6">
-                Are you sure you want to cancel <strong>{showDeleteModal.name}</strong>? This action cannot be undone.
-              </p>
-              <div className="flex gap-3">
-                <Button variant="outline" className="flex-1" onClick={() => setShowDeleteModal(null)}>Keep Batch</Button>
-                <Button variant="destructive" className="flex-1" onClick={() => deleteBatchMutation.mutate(showDeleteModal._id)} disabled={deleteBatchMutation.isPending}>
-                  {deleteBatchMutation.isPending ? 'Cancelling...' : 'Yes, Cancel'}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* Delete Batch Confirmation */}
+      <ConfirmDialog
+        open={!!showDeleteModal}
+        onOpenChange={(open) => { if (!open) setShowDeleteModal(null); }}
+        title="Cancel Batch?"
+        description={<>Are you sure you want to cancel <strong>{showDeleteModal?.name}</strong>? This action cannot be undone.</>}
+        confirmLabel="Yes, Cancel"
+        variant="destructive"
+        icon={Trash2}
+        onConfirm={() => deleteBatchMutation.mutate(showDeleteModal._id)}
+        loading={deleteBatchMutation.isPending}
+      />
     </motion.div>
   );
 }

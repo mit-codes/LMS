@@ -1,4 +1,6 @@
 import asyncHandler from 'express-async-handler';
+import mongoose from 'mongoose';
+import crypto from 'crypto';
 import Student from '../models/Student.js';
 import User from '../models/User.js';
 import Course from '../models/Course.js';
@@ -116,19 +118,19 @@ const changeStudentStatus = asyncHandler(async (req, res) => {
   await student.save();
 
   if (student.userId) {
-    notifyStudent(student.userId, {
-      title: 'Status Updated',
-      message: `Your status has been changed to "${status}"`,
+      notifyStudent(student.userId, {
+        title: 'Status Updated',
+        message: `Your status has been changed to "${status}"`,
+        type: 'system',
+        link: '/student/profile',
+      }).catch((err) => console.error('[NOTIFICATION ERROR] Student status update notification failed:', err.message));
+    }
+    notifyAdmins({
+      title: 'Student Status Changed',
+      message: `${student.name} (${student.studentId}) status changed to "${status}"`,
       type: 'system',
-      link: '/student/profile',
-    }).catch(() => {});
-  }
-  notifyAdmins({
-    title: 'Student Status Changed',
-    message: `${student.name} (${student.studentId}) status changed to "${status}"`,
-    type: 'system',
-    link: `/admin/students/${student._id}`,
-  }).catch(() => {});
+      link: `/admin/students/${student._id}`,
+    }).catch((err) => console.error('[NOTIFICATION ERROR] Admin status change notification failed:', err.message));
 
   return successResponse(res, "Student status updated successfully", student);
 });
@@ -450,83 +452,91 @@ const createStudent = asyncHandler(async (req, res) => {
   }
 
   const newStudentId = await generateStudentId();
-  const newAdmissionNo = await generateAdmissionNo();
-  const studentName = name.trim();
-  const defaultPassword = `${studentName.toLowerCase().replace(/\s+/g, '')}@123`;
+    const newAdmissionNo = await generateAdmissionNo();
+    const studentName = name.trim();
+    const defaultPassword = `${crypto.randomBytes(4).toString('hex')}@Tsa${String(Math.floor(Math.random() * 90) + 10).padStart(2, '0')}`;
 
-  let newUser, newStudent, newFeeStructure, batchIncremented = false;
+    const session = await mongoose.startSession();
+    session.startTransaction();
 
-  try {
-    newUser = await User.create({
-      name: studentName,
-      email: email || `${newStudentId.toLowerCase()}@toptel.com`,
-      password: defaultPassword,
-      role: "student",
-    });
+    try {
+      newUser = await User.create([{
+        name: studentName,
+        email: email || `${newStudentId.toLowerCase()}@toptel.com`,
+        password: defaultPassword,
+        role: "student",
+      }], { session });
 
-    newStudent = await Student.create({
-      studentId: newStudentId,
-      admissionNumber: newAdmissionNo,
-      userId: newUser._id,
-      name: studentName, dob, gender, mobile, whatsapp, email,
-      address, qualification, institution, passingYear,
-      parent, emergencyContact,
-      courseId, batchId,
-      enrollmentDate: new Date(),
-      status: "Active",
-    });
+      newUser = newUser[0];
 
-    await User.findByIdAndUpdate(newUser._id, { studentRef: newStudent._id });
+      newStudent = await Student.create([{
+        studentId: newStudentId,
+        admissionNumber: newAdmissionNo,
+        userId: newUser._id,
+        name: studentName, dob, gender, mobile, whatsapp, email,
+        address, qualification, institution, passingYear,
+        parent, emergencyContact,
+        courseId, batchId,
+        enrollmentDate: new Date(),
+        status: "Active",
+      }], { session });
 
-    newFeeStructure = await FeeStructure.create({
-      studentId: newStudent._id,
-      courseId,
-      totalFee,
-      registrationFee: registrationFee || 0,
-      discount: discount || 0,
-      discountReason,
-      scholarship: scholarship || 0,
-      netPayable,
-      amountPaid: 0,
-      amountPending: netPayable,
-      totalInstallments: installmentPlan.length,
-    });
+      newStudent = newStudent[0];
 
-    const installmentDocs = installmentPlan.map((inst) => ({
-      feeStructureId: newFeeStructure._id,
-      studentId: newStudent._id,
-      installmentNumber: inst.installmentNumber,
-      amount: inst.amount,
-      dueDate: inst.dueDate,
-      status: "Pending",
-    }));
-    await Installment.insertMany(installmentDocs);
+      await User.findByIdAndUpdate(newUser._id, { studentRef: newStudent._id }, { session });
 
-    await Batch.findByIdAndUpdate(batchId, { $inc: { enrolledCount: 1 } });
-    batchIncremented = true;
+      newFeeStructure = await FeeStructure.create([{
+        studentId: newStudent._id,
+        courseId,
+        totalFee,
+        registrationFee: registrationFee || 0,
+        discount: discount || 0,
+        discountReason,
+        scholarship: scholarship || 0,
+        netPayable,
+        amountPaid: 0,
+        amountPending: netPayable,
+        totalInstallments: installmentPlan.length,
+      }], { session });
 
-    console.log(`[ADMISSION] ${studentName} (${newStudentId}) - Email: ${newUser.email}`);
+      newFeeStructure = newFeeStructure[0];
 
-    return successResponse(
-      res,
-      "Student admitted successfully",
-      {
-        student: { _id: newStudent._id, studentId: newStudentId, admissionNumber: newAdmissionNo, name: studentName },
-        loginCredentials: {
-          email: newUser.email,
-          password: defaultPassword,
-          note: "Share this with student — they should change on first login",
+      const installmentDocs = installmentPlan.map((inst) => ({
+        feeStructureId: newFeeStructure._id,
+        studentId: newStudent._id,
+        installmentNumber: inst.installmentNumber,
+        amount: inst.amount,
+        dueDate: inst.dueDate,
+        status: "Pending",
+      }));
+      await Installment.insertMany(installmentDocs, { session });
+
+      await Batch.findByIdAndUpdate(batchId, { $inc: { enrolledCount: 1 } }, { session });
+      batchIncremented = true;
+
+      console.log(`[ADMISSION] ${studentName} (${newStudentId}) - Email: ${newUser.email}`);
+
+      await session.commitTransaction();
+      session.endSession();
+
+      return successResponse(
+        res,
+        "Student admitted successfully",
+        {
+          student: { _id: newStudent._id, studentId: newStudentId, admissionNumber: newAdmissionNo, name: studentName },
+          loginCredentials: {
+            email: newUser.email,
+            password: defaultPassword,
+            note: "Share this with student — they should change on first login",
+          },
         },
-      },
-      201
-    );
-  } catch (err) {
-    if (newFeeStructure) await FeeStructure.findByIdAndDelete(newFeeStructure._id).catch(() => {});
-    if (newStudent) await Student.findByIdAndDelete(newStudent._id).catch(() => {});
-    if (newUser) await User.findByIdAndDelete(newUser._id).catch(() => {});
-    if (batchIncremented) await Batch.findByIdAndUpdate(batchId, { $inc: { enrolledCount: -1 } }).catch(() => {});
-    throw err;
-  }
+        201
+      );
+    } catch (err) {
+      await session.abortTransaction();
+      session.endSession();
+      throw err;
+    }
 });
 
 export {

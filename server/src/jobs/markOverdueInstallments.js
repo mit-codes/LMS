@@ -26,7 +26,7 @@ const markOverdueInstallments = () => {
               message: `Installment #${inst.installmentNumber} of ₹${inst.amount} is now overdue — due was ${inst.dueDate.toLocaleDateString('en-IN')}`,
               type: 'fee',
               link: '/student/fees',
-            }).catch(() => {});
+            }).catch((err) => console.error('[NOTIFICATION ERROR] Overdue installment notification failed:', err.message));
           }
         }
 
@@ -35,7 +35,7 @@ const markOverdueInstallments = () => {
           message: `${modifiedIds.length} installment(s) marked as overdue`,
           type: 'fee',
           link: '/admin/fees',
-        }).catch(() => {});
+        }).catch((err) => console.error('[NOTIFICATION ERROR] Overdue admin notification failed:', err.message));
       }
 
       console.log(`[CRON] Marked ${modifiedIds.length} overdue installments at ${new Date().toISOString()}`);

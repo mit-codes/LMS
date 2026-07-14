@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, Clock, MapPin, Users } from 'lucide-react';
+import { Calendar, Clock, MapPin, Users, BookOpen } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton, SkeletonCard } from '@/components/ui/skeleton';
 
 export default function BatchSchedule() {
   const { data: batchData, isLoading } = useQuery({
@@ -16,8 +17,10 @@ export default function BatchSchedule() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      <div className="space-y-5">
+        <Skeleton className="h-8 w-48" />
+        <SkeletonCard lines={4} />
+        <SkeletonCard lines={4} />
       </div>
     );
   }
@@ -44,6 +47,46 @@ export default function BatchSchedule() {
         <h1 className="text-2xl font-display font-bold text-foreground">Batch Schedule</h1>
         <p className="text-muted-foreground">View your batch timings, faculty, and schedule details.</p>
       </div>
+
+      {/* Course Overview Header */}
+      {course && (
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                <BookOpen className="w-6 h-6 text-primary" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-lg font-bold">{course.name}</h2>
+                {course.description && (
+                  <p className="text-sm text-muted-foreground mt-1">{course.description}</p>
+                )}
+                <div className="flex flex-wrap gap-4 mt-3">
+                  {course.duration && (
+                    <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <Clock className="w-4 h-4" />
+                      <span>{course.duration.value} {course.duration.unit}</span>
+                    </div>
+                  )}
+                  {course.concepts?.length > 0 && (
+                    <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <BookOpen className="w-4 h-4" />
+                      <span>{course.concepts.length} topics</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Calendar className="w-4 h-4" />
+                    <span>Started {new Date(batch.startDate).toLocaleDateString()}</span>
+                  </div>
+                </div>
+              </div>
+              <Badge variant={batch.status === 'Active' ? 'success' : 'secondary'}>
+                {batch.status}
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Batch Info Card */}
       <Card>

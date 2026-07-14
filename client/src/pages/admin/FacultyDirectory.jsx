@@ -8,6 +8,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import toast from 'react-hot-toast';
 
 const emptyForm = { name: '', email: '', mobile: '', courses: [], skills: [], qualifications: '', joiningDate: '' };
@@ -172,13 +174,25 @@ export default function FacultyDirectory() {
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-40 rounded-2xl" />
+          ))}
         </div>
       ) : faculty.length === 0 ? (
         <Card>
-          <CardContent className="p-12 text-center text-muted-foreground">
-            No faculty members found. Add your first faculty member.
+          <CardContent className="p-12 text-center">
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
+              <Users className="w-8 h-8 text-primary/40" />
+            </div>
+            <h3 className="text-lg font-semibold mb-1">No Faculty Members</h3>
+            <p className="text-sm text-muted-foreground/60 mb-4 max-w-sm mx-auto">
+              Start building your faculty directory by adding your first instructor.
+            </p>
+            <Button onClick={() => setShowAddModal(true)}>
+              <Plus className="w-4 h-4 mr-2" />
+              Add Faculty Member
+            </Button>
           </CardContent>
         </Card>
       ) : (
@@ -359,33 +373,18 @@ export default function FacultyDirectory() {
         document.body
       )}
 
-      {/* Delete Confirmation Modal */}
-      {deletingFaculty && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setDeletingFaculty(null)}>
-          <div className="bg-white rounded-2xl w-full max-w-sm mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
-            <div className="p-6 text-center">
-              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
-                <Trash2 className="w-6 h-6 text-red-600" />
-              </div>
-              <h3 className="text-lg font-bold mb-2">Delete Faculty</h3>
-              <p className="text-sm text-muted-foreground mb-6">
-                Are you sure you want to delete <strong>{deletingFaculty.name}</strong>? This action cannot be undone.
-              </p>
-              <div className="flex gap-3">
-                <Button variant="outline" className="flex-1" onClick={() => setDeletingFaculty(null)}>Cancel</Button>
-                <Button
-                  className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-                  onClick={() => deleteMutation.mutate(deletingFaculty._id)}
-                  disabled={deleteMutation.isPending}
-                >
-                  {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* Delete Confirmation */}
+      <ConfirmDialog
+        open={!!deletingFaculty}
+        onOpenChange={(open) => { if (!open) setDeletingFaculty(null); }}
+        title="Delete Faculty"
+        description={<>Are you sure you want to delete <strong>{deletingFaculty?.name}</strong>? This action cannot be undone.</>}
+        confirmLabel="Delete"
+        variant="destructive"
+        icon={Trash2}
+        onConfirm={() => deleteMutation.mutate(deletingFaculty._id)}
+        loading={deleteMutation.isPending}
+      />
     </motion.div>
   );
 }

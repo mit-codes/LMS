@@ -1,4 +1,5 @@
 import asyncHandler from 'express-async-handler';
+import mongoose from 'mongoose';
 import FeeStructure from '../models/FeeStructure.js';
 import Installment from '../models/Installment.js';
 import Payment from '../models/Payment.js';
@@ -33,6 +34,7 @@ const getStudentFees = asyncHandler(async (req, res) => {
 });
 
 const getPendingFees = asyncHandler(async (req, res) => {
+  // TODO: scope by branchId when multi-branch is implemented
   const { page = 1, limit = 20 } = req.query;
   const pageNum = parseInt(page);
   const limitNum = parseInt(limit);
@@ -55,6 +57,7 @@ const getPendingFees = asyncHandler(async (req, res) => {
 });
 
 const getOverdueFees = asyncHandler(async (req, res) => {
+  // TODO: scope by branchId when multi-branch is implemented
   const { page = 1, limit = 20 } = req.query;
   const pageNum = parseInt(page);
   const limitNum = parseInt(limit);
@@ -141,9 +144,11 @@ const recordPayment = asyncHandler(async (req, res) => {
     console.error("Receipt generation/upload failed (payment still recorded):", error.message);
   }
 
-  let payment;
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
-    payment = await Payment.create({
+    const payment = await Payment.create([{
       studentId,
       installmentId,
       feeStructureId: installment.feeStructureId,
@@ -155,13 +160,13 @@ const recordPayment = asyncHandler(async (req, res) => {
       receiptUrl,
       notes,
       recordedBy: req.user.name,
-    });
+    }], { session });
 
-    await Installment.findByIdAndUpdate(installmentId, { status: "Paid", paidAt: new Date() });
+    await Installment.findByIdAndUpdate(installmentId, { status: "Paid", paidAt: new Date() }, { session });
 
     await FeeStructure.findByIdAndUpdate(installment.feeStructureId, {
       $inc: { amountPaid: amount, amountPending: -amount },
-    });
+    }, { session });
 
     if (student?.userId) {
       notifyStudent(student.userId, {
@@ -169,24 +174,22 @@ const recordPayment = asyncHandler(async (req, res) => {
         message: `₹${amount} received — Installment #${installment.installmentNumber} marked as Paid`,
         type: 'fee',
         link: '/student/fees',
-      }).catch(() => {});
+      }).catch((err) => console.error('[NOTIFICATION ERROR] Payment notification to student failed:', err.message));
     }
     notifyAdmins({
       title: 'Payment Recorded',
       message: `₹${amount} received from ${student?.name || 'Student'} — Receipt #${receiptNo}`,
       type: 'fee',
       link: `/admin/fees?studentId=${studentId}`,
-    }).catch(() => {});
+    }).catch((err) => console.error('[NOTIFICATION ERROR] Payment notification to admins failed:', err.message));
 
-    return successResponse(res, "Payment recorded successfully", { payment, receiptUrl }, 201);
+    await session.commitTransaction();
+    session.endSession();
+
+    return successResponse(res, "Payment recorded successfully", { payment: payment[0], receiptUrl }, 201);
   } catch (err) {
-    if (payment) {
-      await Payment.findByIdAndDelete(payment._id);
-      await Installment.findByIdAndUpdate(installmentId, { status: installment.status });
-      await FeeStructure.findByIdAndUpdate(installment.feeStructureId, {
-        $inc: { amountPaid: -amount, amountPending: amount },
-      });
-    }
+    await session.abortTransaction();
+    session.endSession();
     throw err;
   }
 });
@@ -250,10 +253,30 @@ const downloadReceipt = asyncHandler(async (req, res) => {
 const getRevenueStats = asyncHandler(async (req, res) => {
   const now = new Date();
   const year = parseInt(req.query.year) || now.getFullYear();
+  
+  // Support custom date range via dateFrom/dateTo
+  const dateFrom = req.query.dateFrom ? new Date(req.query.dateFrom) : null;
+  const dateTo = req.query.dateTo ? new Date(req.query.dateTo) : null;
+
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const startOfYear = new Date(year, 0, 1);
   const endOfYear = new Date(year, 11, 31, 23, 59, 59);
+
+  // Build date filter for revenue queries
+  const dateFilter = {};
+  if (dateFrom && dateTo) {
+    dateFilter.$gte = dateFrom;
+    dateFilter.$lte = dateTo;
+  } else if (dateFrom) {
+    dateFilter.$gte = dateFrom;
+  } else if (dateTo) {
+    dateFilter.$lte = dateTo;
+  }
+
+  const hasCustomDateRange = dateFrom || dateTo;
+  const yearStart = hasCustomDateRange ? (dateFrom || startOfYear) : startOfYear;
+  const yearEnd = hasCustomDateRange ? (dateTo || endOfYear) : endOfYear;
 
   const [revenueToday, revenueThisMonth, revenueThisYear, totalCollected, pendingTotal, overdueTotal, monthlyBreakdown] =
     await Promise.all([
@@ -266,7 +289,7 @@ const getRevenueStats = asyncHandler(async (req, res) => {
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]),
       Payment.aggregate([
-        { $match: { paymentDate: { $gte: startOfYear } } },
+        { $match: { paymentDate: { $gte: yearStart, $lte: yearEnd } } },
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]),
       Payment.aggregate([
@@ -281,7 +304,7 @@ const getRevenueStats = asyncHandler(async (req, res) => {
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]),
       Payment.aggregate([
-        { $match: { paymentDate: { $gte: startOfYear, $lte: endOfYear } } },
+        { $match: { paymentDate: { $gte: yearStart, $lte: yearEnd } } },
         {
           $group: {
             _id: { month: { $month: "$paymentDate" }, year: { $year: "$paymentDate" } },

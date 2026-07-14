@@ -1,0 +1,13 @@
+# Added by code-review-graph
+.code-review-graph/
+
+# AI assistant tooling/skills (local only, not part of app)
+.agents/
+.kilocode/
+.opencode/
+client/.agents/
+client/.kilocode/
+client/.opencode/
+client/skills/
+skills-lock.json
+client/skills-lock.json

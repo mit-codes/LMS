@@ -2,6 +2,8 @@ import crypto  from 'crypto';
 import jwt  from 'jsonwebtoken';
 import asyncHandler  from 'express-async-handler';
 import User  from '../models/User.js';
+import Student from '../models/Student.js';
+import { cloudinary } from '../config/cloudinary.js';
 import { successResponse, errorResponse }  from '../utils/apiResponse.js';
 import { sendPasswordResetEmail }  from '../utils/email.js';
 
@@ -18,7 +20,17 @@ const loginUser = asyncHandler(async (req, res) => {
     return errorResponse(res, "Please provide email and password", "VALIDATION_ERROR", 400);
   }
 
-  const user = await User.findOne({ email: email.toLowerCase() }).select("+password");
+  // First try to find by email
+  let user = await User.findOne({ email: email.toLowerCase() }).select("+password");
+
+  // If not found by email, try to find by studentId
+  if (!user) {
+    // Check if the input looks like a student ID (e.g., TSA-2025-001)
+    const student = await Student.findOne({ studentId: email });
+    if (student && student.userId) {
+      user = await User.findById(student.userId).select("+password");
+    }
+  }
 
   if (!user) {
     return errorResponse(res, "Invalid credentials", "AUTH_ERROR", 401);
@@ -135,4 +147,46 @@ const resetPassword = asyncHandler(async (req, res) => {
   return successResponse(res, "Password reset successful. You can now log in with your new password.");
 });
 
-export { loginUser, getMe, changePassword, forgotPassword, resetPassword };
+export { loginUser, getMe, changePassword, forgotPassword, resetPassword, updateProfilePhoto };
+
+const updateProfilePhoto = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    return errorResponse(res, "No file uploaded", "VALIDATION_ERROR", 400);
+  }
+
+  const user = await User.findById(req.user._id);
+  if (!user) {
+    return errorResponse(res, "User not found", "NOT_FOUND", 404);
+  }
+
+  // Upload to Cloudinary
+  let photoUrl;
+  try {
+    const uploadResult = await new Promise((resolve, reject) => {
+      cloudinary.uploader
+        .upload_stream(
+          { folder: "toptel-profiles", resource_type: "image", public_id: `user-${user._id}` },
+          (err, result) => {
+            if (err) reject(err);
+            else resolve(result);
+          }
+        )
+        .end(req.file.buffer);
+    });
+    photoUrl = uploadResult.secure_url;
+  } catch (error) {
+    console.error("Profile photo upload failed:", error.message);
+    return errorResponse(res, "Photo upload failed", "UPLOAD_ERROR", 500);
+  }
+
+  // Update user photo
+  user.photo = photoUrl;
+  await user.save();
+
+  // Also update student photo if user is a student
+  if (user.studentRef) {
+    await Student.findByIdAndUpdate(user.studentRef, { photo: photoUrl });
+  }
+
+  return successResponse(res, "Profile photo updated successfully", { photo: photoUrl });
+});

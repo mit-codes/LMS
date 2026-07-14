@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Clock, Users, BookOpen, Calendar, MapPin, GraduationCap, Target, Pencil, X, Plus } from 'lucide-react';
+import { ArrowLeft, Clock, Users, BookOpen, Calendar, MapPin, GraduationCap, Target, Pencil, X, Plus, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import toast from 'react-hot-toast';
 import { Progress } from '@/components/ui/progress';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 export default function BatchDetail() {
   const { id } = useParams();
@@ -47,6 +48,17 @@ export default function BatchDetail() {
     days: ['Mon', 'Wed', 'Fri'], maxCapacity: '25', mode: 'Online', facultyIds: [],
   });
   const queryClient = useQueryClient();
+  const [deletingBatch, setDeletingBatch] = useState(null);
+  const deleteMutation = useMutation({
+    mutationFn: (batchId) => api.delete(`/batches/${batchId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['batches'] });
+      toast.success('Batch deleted successfully');
+      setDeletingBatch(null);
+      navigate('/admin/batches');
+    },
+    onError: (err) => toast.error(err.message),
+  });
   const updateBatchMutation = useMutation({
     mutationFn: ({ id, data }) => api.put(`/batches/${id}`, data),
     onSuccess: () => {
@@ -151,6 +163,9 @@ export default function BatchDetail() {
         </div>
         <Button variant="outline" size="sm" onClick={openEditModal}>
           <Pencil className="w-4 h-4 mr-1" /> Edit Batch
+        </Button>
+        <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setDeletingBatch(batch)}>
+          <Trash2 className="w-4 h-4 mr-1" /> Delete
         </Button>
       </div>
 
@@ -526,6 +541,19 @@ export default function BatchDetail() {
         </div>,
         document.body
       )}
+
+      {/* Delete Confirmation */}
+      <ConfirmDialog
+        open={!!deletingBatch}
+        onOpenChange={(open) => { if (!open) setDeletingBatch(null); }}
+        title="Delete Batch"
+        description={<>Are you sure you want to delete <strong>{deletingBatch?.name}</strong>? This will unenroll all students and cannot be undone.</>}
+        confirmLabel="Delete"
+        variant="destructive"
+        icon={Trash2}
+        onConfirm={() => deleteMutation.mutate(deletingBatch._id)}
+        loading={deleteMutation.isPending}
+      />
     </div>
   );
 }

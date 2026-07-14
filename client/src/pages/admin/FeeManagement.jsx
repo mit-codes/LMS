@@ -8,6 +8,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SkeletonTable } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
 import toast from 'react-hot-toast';
 
@@ -166,7 +168,7 @@ export default function FeeManagement() {
               {isLoading ? (
                 <tr>
                   <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center">
-                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto" />
+                    <SkeletonTable rows={3} cols={activeTab === 'overdue' ? 7 : 6} />
                   </td>
                 </tr>
               ) : installments.length === 0 ? (
@@ -259,8 +261,8 @@ export default function FeeManagement() {
               </div>
               <div>
                 <label className="text-sm font-medium">Notes</label>
-                <textarea value={paymentData.notes} onChange={e => setPaymentData(p => ({ ...p, notes: e.target.value }))}
-                  className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm" rows={2} placeholder="Optional notes" />
+                <Textarea value={paymentData.notes} onChange={e => setPaymentData(p => ({ ...p, notes: e.target.value }))}
+                  rows={2} placeholder="Optional notes" />
               </div>
               <div className="flex justify-end gap-3 pt-4 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>

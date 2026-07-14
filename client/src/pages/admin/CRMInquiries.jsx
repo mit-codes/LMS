@@ -11,7 +11,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import toast from 'react-hot-toast';
 
 function useDebounce(value, delay) {
@@ -134,12 +136,12 @@ export default function CRMInquiries() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-              <input
+              <Input
                 type="text"
                 placeholder="Search by name, phone..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full h-9 pl-10 pr-4 rounded-xl border border-border/50 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all duration-200"
+                className="pl-10"
               />
             </div>
             <Select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
@@ -162,7 +164,9 @@ export default function CRMInquiries() {
               <option value="Contacted">Contacted</option>
               <option value="Follow-up Pending">Follow-up</option>
               <option value="Demo Scheduled">Demo Scheduled</option>
+              <option value="Demo Attended">Demo Attended</option>
               <option value="Interested">Interested</option>
+              <option value="Not Interested">Not Interested</option>
               <option value="Converted">Converted</option>
             </Select>
             <Button variant="default" size="sm" onClick={handleApplyFilters}>
@@ -221,9 +225,13 @@ export default function CRMInquiries() {
               </thead>
               <tbody>
                 {isLoading ? (
-                  <tr><td colSpan="7" className="p-8 text-center">
-                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto" />
-                  </td></tr>
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i}>
+                      <td colSpan="7" className="p-2">
+                        <Skeleton className="h-10 w-full rounded-lg" />
+                      </td>
+                    </tr>
+                  ))
                 ) : leads.length === 0 ? (
                   <tr><td colSpan="7" className="p-8 text-center text-muted-foreground/60">No leads found</td></tr>
                 ) : (
@@ -293,8 +301,9 @@ export default function CRMInquiries() {
 
       {/* Kanban View */}
       {view === 'kanban' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-          {['New', 'Contacted', 'Demo Scheduled', 'Interested', 'Converted'].map((status) => (
+        <div className="overflow-x-auto">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-4 min-w-[1200px]">
+          {['New', 'Contacted', 'Follow-up Pending', 'Demo Scheduled', 'Demo Attended', 'Interested', 'Not Interested', 'Converted'].map((status) => (
             <div key={status} className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-sm">{status}</h3>
@@ -328,6 +337,7 @@ export default function CRMInquiries() {
               </div>
             </div>
           ))}
+        </div>
         </div>
       )}
 
@@ -396,11 +406,10 @@ export default function CRMInquiries() {
                   </div>
                   <div className="col-span-2">
                     <label className="block text-sm font-medium mb-1.5">Notes</label>
-                    <textarea
+                    <Textarea
                       value={newLead.notes}
                       onChange={e => setNewLead(p => ({ ...p, notes: e.target.value }))}
                       placeholder="Additional notes..."
-                      className="flex min-h-[60px] w-full rounded-xl border border-border/60 bg-white px-3.5 py-2.5 text-sm placeholder:text-muted-foreground/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/30 transition-all duration-200 resize-none"
                       rows={3}
                     />
                   </div>

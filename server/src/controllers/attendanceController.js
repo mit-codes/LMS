@@ -103,7 +103,7 @@ const markAttendance = asyncHandler(async (req, res) => {
     message: `Attendance for ${batch?.name || 'Batch'} on ${dateStr} has been marked`,
     type: 'attendance',
     link: `/admin/attendance?batchId=${batchId}&date=${parsedDate.toISOString().split('T')[0]}`,
-  }).catch(() => {});
+  }).catch((err) => console.error('[NOTIFICATION ERROR] Attendance marked notification failed:', err.message));
 
   const absentLateRecords = records.filter(r => r.status === 'Absent' || r.status === 'Late');
   if (absentLateRecords.length > 0) {
@@ -118,7 +118,7 @@ const markAttendance = asyncHandler(async (req, res) => {
           message: `You were marked ${record.status} for ${batch?.name || 'your batch'} on ${dateStr}`,
           type: 'attendance',
           link: '/student/attendance',
-        }).catch(() => {});
+        }).catch((err) => console.error('[NOTIFICATION ERROR] Student attendance notification failed:', err.message));
       }
     }
   }

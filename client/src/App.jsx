@@ -7,6 +7,7 @@ import StudentLayout from '@/components/layout/StudentLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import LoginPage from '@/pages/Login';
 import HomePage from '@/pages/HomePage';
+import NotFound from '@/pages/NotFound';
 
 // Admin Pages
 import AdminDashboard from '@/pages/admin/Dashboard';
@@ -86,7 +87,7 @@ function AnimatedRoutes() {
           <Route path="schedule" element={<StudentSchedule />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </AnimatePresence>
   );

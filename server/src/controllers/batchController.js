@@ -181,4 +181,34 @@ export {
   createBatch,
   updateBatch,
   deleteBatch,
+  updateBatchProgress,
 };
+
+const updateBatchProgress = asyncHandler(async (req, res) => {
+  const { coveredConceptIds } = req.body;
+
+  if (!Array.isArray(coveredConceptIds)) {
+    return errorResponse(res, "coveredConceptIds must be an array", "VALIDATION_ERROR", 400);
+  }
+
+  const batch = await Batch.findById(req.params.id);
+  if (!batch) {
+    return errorResponse(res, "Batch not found", "NOT_FOUND", 404);
+  }
+
+  batch.coveredConceptIds = coveredConceptIds;
+  
+  // Calculate progress percentage
+  const course = await Course.findById(batch.courseId);
+  if (course && course.concepts && course.concepts.length > 0) {
+    const totalConcepts = course.concepts.length;
+    const coveredCount = coveredConceptIds.length;
+    batch.progress = Math.round((coveredCount / totalConcepts) * 100);
+  } else {
+    batch.progress = 0;
+  }
+
+  await batch.save();
+
+  return successResponse(res, "Batch progress updated successfully", batch);
+});

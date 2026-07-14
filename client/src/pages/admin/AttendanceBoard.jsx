@@ -153,17 +153,23 @@ export default function AttendanceBoard() {
                 ))}
               </Select>
             </div>
-            {appliedBatch && concepts.length > 0 && (
-              <div className="flex-1 min-w-[200px]">
-                <label className="block text-sm font-medium mb-2">Lecture Topic *</label>
-                <Select value={selectedTopic} onChange={(e) => handleTopicChange(e.target.value)}>
-                  <option value="">Select topic...</option>
-                  {concepts.map(c => (
-                    <option key={c.name} value={c.name}>{c.name}</option>
-                  ))}
-                </Select>
-              </div>
-            )}
+            {appliedBatch && (
+                          <div className="flex-1 min-w-[200px]">
+                            <label className="block text-sm font-medium mb-2">Lecture Topic *</label>
+                            <Select value={selectedTopic} onChange={(e) => handleTopicChange(e.target.value)}>
+                              {concepts.length > 0 ? (
+                                <>
+                                  <option value="">Select topic...</option>
+                                  {concepts.map(c => (
+                                    <option key={c.name} value={c.name}>{c.name}</option>
+                                  ))}
+                                </>
+                              ) : (
+                                <option value="">-- No topic selected --</option>
+                              )}
+                            </Select>
+                          </div>
+                        )}
             <div className="flex-1 min-w-[200px]">
               <label className="block text-sm font-medium mb-2">Attendance Date</label>
               <Input
