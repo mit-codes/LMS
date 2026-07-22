@@ -1,5 +1,6 @@
-import { upload }  from '../config/cloudinary.js';
+import { upload } from '../config/cloudinary.js';
 import multer from 'multer';
+import XLSX from 'xlsx';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
@@ -9,6 +10,9 @@ const uploadMultiple = upload.array("files", 5);
 
 const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_SIZE } });
 const uploadCsv = csvUpload.single("file");
+
+const excelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_SIZE } });
+const uploadExcel = excelUpload.single("file");
 
 const handleUploadError = (err, req, res, next) => {
   if (err && err.name === "MulterError") {
@@ -26,4 +30,4 @@ const handleUploadError = (err, req, res, next) => {
   next();
 };
 
-export { uploadPhoto, uploadDocument, uploadMultiple, uploadCsv, handleUploadError };
+export { uploadPhoto, uploadDocument, uploadMultiple, uploadCsv, uploadExcel, handleUploadError };

@@ -34,4 +34,11 @@ api.interceptors.response.use(
   }
 );
 
+export const getErrorMessage = (err) => {
+  if (!err) return 'Unknown error';
+  if (typeof err === 'string') return err;
+  if (err.message) return err.message;
+  return 'Unknown error';
+};
+
 export default api;

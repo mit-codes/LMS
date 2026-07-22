@@ -102,104 +102,83 @@ export default function RevenueAnalytics() {
   };
 
   const handleExportCSV = () => {
-    const dataToExport = monthlyData.length > 0 ? monthlyData : [];
-    if (dataToExport.length === 0) {
-      alert('No data to export');
-      return;
-    }
+      // When no date range, export full year detailed data
+      const exportUrl = `/fees/revenue/detailed?dateFrom=${year}-01-01&dateTo=${year}-12-31`;
+      window.open(exportUrl, '_blank');
+    };
 
-    // Enhanced CSV with student details per month
-    // For now, we export monthly summary. Full detail export needs backend enhancement.
-    const headers = ['Month', 'Revenue'];
-    const csv = [headers.join(',')].concat(
-      dataToExport.map(d => [d.fullName, d.revenue].join(','))
-    ).join('\n');
+    const handleDateRangeExport = async () => {
+      // If no date range selected, export full year
+      const from = dateFrom || `${year}-01-01`;
+      const to = dateTo || `${year}-12-31`;
 
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `revenue-report-${dateFrom ? dateFrom.replace(/-/g, '') : year}-${dateTo ? dateTo.replace(/-/g, '') : ''}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+      // Fetch detailed payment data for the date range
+      try {
+        const response = await api.get(`/fees/revenue/detailed?dateFrom=${from}&dateTo=${to}`);
+        const payments = response.data?.payments || [];
 
-  const handleDateRangeExport = async () => {
-    if (!dateFrom || !dateTo) {
-      handleExportCSV();
-      return;
-    }
-
-    // Fetch detailed payment data for the date range
-    try {
-      const response = await api.get(`/fees/revenue/detailed?dateFrom=${dateFrom}&dateTo=${dateTo}`);
-      const payments = response.data?.payments || [];
-
-      if (payments.length === 0) {
-        alert('No payment data found for the selected range');
-        return;
-      }
-
-      // Group payments by month
-      const monthGroups = {};
-      payments.forEach(p => {
-        const date = new Date(p.paymentDate);
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        if (!monthGroups[monthKey]) {
-          monthGroups[monthKey] = { payments: [], total: 0 };
+        if (payments.length === 0) {
+          alert('No payment data found for the selected range');
+          return;
         }
-        monthGroups[monthKey].payments.push(p);
-        monthGroups[monthKey].total += p.amount;
-      });
 
-      // Build CSV with monthly sections and student details — desired format:
-      // Month	Revenue
-      // Feb-26	55810
-      //  date student-name fees-amount installment-num
-      //  date student-name fees-amount installment-num
-      // Mar-26	271967
-      //  date student-name fees-amount installment-num
-      // Using tab-delimited for cleaner alignment
-      const rows = ['Month\tRevenue'];
+        // Group payments by month
+        const monthGroups = {};
+        payments.forEach(p => {
+          const date = new Date(p.paymentDate);
+          const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+          if (!monthGroups[monthKey]) {
+            monthGroups[monthKey] = { payments: [], total: 0 };
+          }
+          monthGroups[monthKey].payments.push(p);
+          monthGroups[monthKey].total += p.amount;
+        });
 
-            Object.keys(monthGroups).sort().forEach(monthKey => {
-              const monthData = monthGroups[monthKey];
-              const [year, month] = monthKey.split('-');
-              const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'short', year: '2-digit' });
+        // Build CSV with monthly sections and student details
+        // Format: Month	Revenue
+        // Feb-26	55810
+        // date student-name fees-amount installment-num
+        // date student-name fees-amount installment-num
+        // Using tab-delimited for cleaner alignment
+        const rows = ['Month	Revenue'];
 
-              // Month header row with total revenue
-              rows.push(`${monthLabel}\t${monthData.total}`);
+        Object.keys(monthGroups).sort().forEach(monthKey => {
+          const monthData = monthGroups[monthKey];
+          const [year, month] = monthKey.split('-');
+          const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'short', year: '2-digit' });
 
-              // Student detail rows under month - format: date student-name fees-amount installment-num
-              monthData.payments.forEach(p => {
-                const student = p.studentId || {};
-                const paymentDate = new Date(p.paymentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' });
-                rows.push([
-                  paymentDate,
-                  student.name || 'N/A',
-                  p.amount,
-                  p.installmentNumber || p.installmentId?.installmentNumber || 'N/A'
-                ].join('\t'));
-              });
+          // Month header row with total revenue
+          rows.push(`${monthLabel}	${monthData.total}`);
 
-              // Empty row separator
-              rows.push('');
-            });
+          // Student detail rows under month - format: date student-name fees-amount installment-num
+          monthData.payments.forEach(p => {
+            const student = p.studentId || {};
+            const paymentDate = new Date(p.paymentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' });
+            rows.push([
+              paymentDate,
+              student.name || 'N/A',
+              p.amount,
+              p.installmentNumber || p.installmentId?.installmentNumber || 'N/A'
+            ].join('	'));
+          });
 
-            const csv = rows.join('\n');
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `revenue-detailed-${dateFrom}-to-${dateTo}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Export failed:', error);
-      alert('Failed to export detailed data. Falling back to monthly summary.');
-      handleExportCSV();
-    }
-  };
+          // Empty row separator
+          rows.push('');
+        });
+
+        const csv = rows.join('\n');
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `revenue-detailed-${from}-to-${to}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        console.error('Export failed:', error);
+        alert('Failed to export detailed data');
+      }
+    };
 
   return (
     <motion.div

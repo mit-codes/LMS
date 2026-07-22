@@ -5,6 +5,22 @@ function Sparkline({ data, color = '#235347', height = 100, width = '100%', data
 
   const maxValue = Math.max(...data.map(d => d[dataKey]), 1);
 
+  // Custom tooltip to avoid duplicate values from gradient line
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+      const entry = payload[0];
+      return (
+        <div style={{ borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '11px', padding: '4px 8px', background: '#fff' }}>
+          <p style={{ margin: 0, color: '#64748b' }}>{label}</p>
+          <p style={{ margin: 0, color: entry.color, fontWeight: 500 }}>
+            {entry.value} {nameKey === 'month' ? 'Enrollments' : 'Revenue'}
+          </p>
+        </div>
+      );
+    }
+    return null;
+  };
+
   return (
     <ResponsiveContainer width={width} height={height}>
       <LineChart data={data} margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
@@ -25,10 +41,7 @@ function Sparkline({ data, color = '#235347', height = 100, width = '100%', data
           tickLine={false}
           domain={[0, 'dataMax + 20%']}
         />
-        <Tooltip 
-          formatter={(value) => [value, nameKey === 'month' ? 'Enrollments' : 'Revenue']}
-          contentStyle={{ borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '11px' }}
-        />
+        <Tooltip content={<CustomTooltip />} />
         <Line
           type="monotone"
           dataKey={dataKey}
@@ -45,6 +58,7 @@ function Sparkline({ data, color = '#235347', height = 100, width = '100%', data
           strokeWidth={0}
           fillOpacity={0.1}
           fill={`url(#gradient-${color.replace('#', '')})`}
+          hide // Hide from tooltip
         />
         <defs>
           <linearGradient id={`gradient-${color.replace('#', '')}`} x1="0" y1="0" x2="0" y2="1">

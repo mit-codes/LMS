@@ -1,6 +1,7 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import crypto from 'crypto';
+import XLSX from 'xlsx';
 import Lead from '../models/Lead.js';
 import User from '../models/User.js';
 import Student from '../models/Student.js';
@@ -9,8 +10,8 @@ import Batch from '../models/Batch.js';
 import FeeStructure from '../models/FeeStructure.js';
 import Installment from '../models/Installment.js';
 import { generateStudentId, generateAdmissionNo } from '../utils/generateStudentId.js';
-import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
-import { parseCsvToObjects, generateCsv, escapeCsvValue }  from '../utils/csv.js';
+import { successResponse, errorResponse, listResponse } from '../utils/apiResponse.js';
+import { parseCsvToObjects, generateCsv, escapeCsvValue } from '../utils/csv.js';
 import { notifyAdmins } from '../utils/createNotification.js';
 
 const getAllLeads = asyncHandler(async (req, res) => {
@@ -465,15 +466,36 @@ const exportLeads = asyncHandler(async (req, res) => {
 
 const importLeads = asyncHandler(async (req, res) => {
   if (!req.file || !req.file.buffer) {
-    return errorResponse(res, "CSV file is required", "VALIDATION_ERROR", 400);
+    return errorResponse(res, "CSV or Excel file is required", "VALIDATION_ERROR", 400);
   }
 
-  const csvString = req.file.buffer.toString('utf-8');
-  const leadsData = parseCsvToObjects(csvString);
+  let leadsData = [];
+  const originalName = req.file.originalname || '';
+  
+  if (originalName.endsWith('.xlsx') || originalName.endsWith('.xls')) {
+    // Handle Excel file
+    const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    leadsData = XLSX.utils.sheet_to_json(worksheet);
+  } else {
+    // Handle CSV file
+    const csvString = req.file.buffer.toString('utf-8');
+    leadsData = parseCsvToObjects(csvString);
+  }
 
   if (leadsData.length === 0) {
-    return errorResponse(res, "CSV file is empty or invalid", "VALIDATION_ERROR", 400);
+    return errorResponse(res, "File is empty or invalid", "VALIDATION_ERROR", 400);
   }
+
+  // Normalize keys to lowercase for consistent handling
+  leadsData = leadsData.map(row => {
+    const normalized = {};
+    Object.keys(row).forEach(key => {
+      normalized[key.toLowerCase()] = row[key];
+    });
+    return normalized;
+  });
 
   const validLeads = [];
   const errors = [];
@@ -482,30 +504,6 @@ const importLeads = asyncHandler(async (req, res) => {
   for (let i = 0; i < leadsData.length; i++) {
     const row = leadsData[i];
     const rowNum = i + 2;
-
-    if (!row.name || !row.mobile || !row.source) {
-      errors.push(`Row ${rowNum}: Name, mobile, and source are required`);
-      continue;
-    }
-
-    const mobile = row.mobile.trim();
-    if (seenMobiles.has(mobile)) {
-      errors.push(`Row ${rowNum}: Duplicate mobile number in file`);
-      continue;
-    }
-    seenMobiles.add(mobile);
-
-    const existingLead = await Lead.findOne({ mobile, isConverted: false, status: { $ne: "Deleted" } });
-    if (existingLead) {
-      errors.push(`Row ${rowNum}: Lead with mobile ${mobile} already exists`);
-      continue;
-    }
-
-    const existingStudent = await Student.findOne({ mobile });
-    if (existingStudent) {
-      errors.push(`Row ${rowNum}: Student with mobile ${mobile} already exists`);
-      continue;
-    }
 
     validLeads.push({
       name: row.name.trim(),
