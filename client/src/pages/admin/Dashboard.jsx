@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarStack } from '@/components/ui/avatar';
 import { SemiCircleProgress } from '@/components/ui/progress';
 import { SkeletonDashboard } from '@/components/ui/skeleton';
+import Sparkline from '@/components/ui/sparkline';
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -53,6 +54,11 @@ export default function AdminDashboard() {
     queryFn: () => api.get('/dashboard/upcoming-demos').then(r => r.data),
   });
 
+  const { data: enrollmentTrends, isLoading: enrollmentLoading } = useQuery({
+    queryKey: ['enrollment-trends'],
+    queryFn: () => api.get('/dashboard/enrollment-trends').then(r => r.data || []),
+  });
+
   if (isLoading) {
     return <SkeletonDashboard />;
   }
@@ -88,27 +94,49 @@ export default function AdminDashboard() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {statsData.map((stat, index) => (
-          <motion.div key={stat.label} variants={item}>
-            <Card className={`overflow-hidden ${index === 0 ? 'bg-gradient-to-br from-hero to-hero-deeper border-0' : ''}`}>
+          <motion.div
+            key={stat.label}
+            variants={item}
+            whileHover={{ y: -4, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }}
+          >
+            <Card className={`overflow-hidden group transition-all duration-300 ${index === 0
+                ? 'hover:shadow-lg hover:shadow-hero/15'
+                : 'hover:shadow-lg hover:shadow-primary/10 hover:border-primary/20'
+              }`}>
               <CardContent className="p-5">
                 <div className="flex items-start justify-between mb-3">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${index === 0 ? 'bg-white/15' : 'bg-primary/8'}`}>
-                    <stat.icon className={`w-5 h-5 ${index === 0 ? 'text-white' : 'text-primary'}`} />
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-300 ${index === 0
+                      ? 'bg-primary/8 group-hover:bg-hero group-hover:scale-110'
+                      : 'bg-primary/8 group-hover:bg-primary/15 group-hover:scale-110'
+                    }`}>
+                    <stat.icon className={`w-4 h-4 transition-colors duration-300 ${index === 0
+                        ? 'text-primary group-hover:text-white'
+                        : 'text-primary group-hover:text-primary'
+                      }`} />
                   </div>
                   {index === 0 ? (
-                    <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
-                      <ArrowUpRight className="w-4 h-4 text-white" />
+                    <div className="w-8 h-8 rounded-full bg-primary/8 group-hover:bg-hero flex items-center justify-center transition-all duration-300 group-hover:scale-110">
+                      <ArrowUpRight className="w-4 h-4 text-primary group-hover:text-white transition-colors duration-300" />
                     </div>
                   ) : (
-                    <Badge variant="trend" className="text-[10px]">
+                    <Badge variant="trend" className="text-[10px] transition-transform duration-300 group-hover:scale-105">
                       <ArrowUpRight className="w-3 h-3 mr-0.5" />
                       {stat.change}
                     </Badge>
                   )}
                 </div>
-                <p className={`text-[11px] font-medium mb-1 ${index === 0 ? 'text-white/60' : 'text-muted-foreground/60'}`}>{stat.label}</p>
-                <p className={`text-3xl font-display font-bold ${index === 0 ? 'text-white' : 'text-foreground'}`}>{stat.value}</p>
-                <p className={`text-[11px] mt-2 flex items-center gap-1 ${index === 0 ? 'text-white/50' : 'text-muted-foreground/50'}`}>
+                <p className={`text-[11px] font-medium mb-1 transition-colors duration-300 ${index === 0
+                    ? 'text-muted-foreground/60 group-hover:text-hero/80'
+                    : 'text-muted-foreground/60 group-hover:text-foreground/80'
+                  }`}>{stat.label}</p>
+                <p className={`text-3xl font-display font-bold transition-colors duration-300 ${index === 0
+                    ? 'text-foreground group-hover:text-hero'
+                    : 'text-foreground group-hover:text-primary'
+                  }`}>{stat.value}</p>
+                <p className={`text-[11px] mt-2 flex items-center gap-1 transition-colors duration-300 ${index === 0
+                    ? 'text-muted-foreground/50 group-hover:text-hero/60'
+                    : 'text-muted-foreground/50 group-hover:text-foreground/60'
+                  }`}>
                   <span className="inline-block w-1 h-1 rounded-full bg-current" />
                   {stat.subtext}
                 </p>
@@ -128,10 +156,10 @@ export default function AdminDashboard() {
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { to: '/admin/crm', icon: Plus, label: 'New Inquiry', color: 'text-primary', bg: 'bg-primary/8 hover:bg-primary/12' },
+                { to: '/admin/crm', icon: Plus, label: 'Add Inquiry', color: 'text-primary', bg: 'bg-primary/8 hover:bg-primary/12' },
                 { to: '/admin/attendance', icon: CheckCircle, label: 'Mark Attendance', color: 'text-accent', bg: 'bg-accent/10 hover:bg-accent/18' },
-                { to: '/admin/fees', icon: CreditCard, label: 'Collect Payment', color: 'text-orange-600', bg: 'bg-orange-50 hover:bg-orange-100' },
-                { to: '/admin/revenue', icon: BarChart3, label: 'Fee Report', color: 'text-forest-700', bg: 'bg-forest-50 hover:bg-forest-100' },
+                { to: '/admin/fees', icon: CreditCard, label: 'Record Payment', color: 'text-orange-600', bg: 'bg-orange-50 hover:bg-orange-100' },
+                { to: '/admin/students', icon: UserPlus, label: 'Create Admission', color: 'text-forest-700', bg: 'bg-forest-50 hover:bg-forest-100' },
               ].map((action) => (
                 <Link
                   key={action.to}
@@ -154,29 +182,31 @@ export default function AdminDashboard() {
           <Card className="overflow-hidden h-full">
             <CardContent className="p-5">
               <div className="flex items-center justify-between mb-5">
-                <h3 className="font-heading font-semibold text-sm flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-primary" />
-                  Enrollment Trends
-                </h3>
-                <Badge variant="secondary" className="text-xs">Last 6 Months</Badge>
-              </div>
-              {/* Simple bar chart visualization */}
-              <div className="h-48 flex items-end gap-2 px-2">
-                {[65, 45, 80, 55, 70, 90].map((height, i) => (
-                  <div key={i} className="flex-1 flex flex-col items-center gap-2">
-                    <div
-                      className="w-full rounded-t-lg transition-all duration-500 ease-apple"
-                      style={{
-                        height: `${height}%`,
-                        background: i === 5
-                          ? 'linear-gradient(180deg, #235347, #163832)'
-                          : `repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(142, 182, 155, 0.15) 3px, rgba(142, 182, 155, 0.15) 6px), #e8f0ea`,
-                      }}
-                    />
-                    <span className="text-[10px] text-muted-foreground/60">{monthNames[i]}</span>
-                  </div>
-                ))}
-              </div>
+                              <h3 className="font-heading font-semibold text-sm flex items-center gap-2">
+                                <Activity className="w-4 h-4 text-primary" />
+                                Enrollment Trends
+                              </h3>
+                              <Badge variant="secondary" className="text-xs">Last 6 Months</Badge>
+                            </div>
+                            {/* Sparkline visualization from API data */}
+                            <div className="h-48 flex items-end gap-2 px-2">
+                              {enrollmentLoading ? (
+                                <div className="flex-1 flex items-center justify-center text-muted-foreground/50 text-sm">
+                                  Loading enrollment data...
+                                </div>
+                              ) : enrollmentTrends?.length > 0 ? (
+                                <Sparkline
+                                  data={enrollmentTrends}
+                                  color="#235347"
+                                  height="100%"
+                                  width="100%"
+                                />
+                              ) : (
+                                <div className="flex-1 flex items-center justify-center text-muted-foreground/50 text-sm">
+                                  No enrollment data available
+                                </div>
+                              )}
+                            </div>
             </CardContent>
           </Card>
         </motion.div>
