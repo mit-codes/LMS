@@ -100,18 +100,18 @@ export default function AdminDashboard() {
             whileHover={{ y: -4, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }}
           >
             <Card className={`overflow-hidden group transition-all duration-300 ${index === 0
-                ? 'hover:shadow-lg hover:shadow-hero/15'
-                : 'hover:shadow-lg hover:shadow-primary/10 hover:border-primary/20'
+              ? 'hover:shadow-lg hover:shadow-hero/15'
+              : 'hover:shadow-lg hover:shadow-primary/10 hover:border-primary/20'
               }`}>
               <CardContent className="p-5">
                 <div className="flex items-start justify-between mb-3">
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-300 ${index === 0
-                      ? 'bg-primary/8 group-hover:bg-hero group-hover:scale-110'
-                      : 'bg-primary/8 group-hover:bg-primary/15 group-hover:scale-110'
+                    ? 'bg-primary/8 group-hover:bg-hero group-hover:scale-110'
+                    : 'bg-primary/8 group-hover:bg-primary/15 group-hover:scale-110'
                     }`}>
                     <stat.icon className={`w-4 h-4 transition-colors duration-300 ${index === 0
-                        ? 'text-primary group-hover:text-white'
-                        : 'text-primary group-hover:text-primary'
+                      ? 'text-primary group-hover:text-white'
+                      : 'text-primary group-hover:text-primary'
                       }`} />
                   </div>
                   {index === 0 ? (
@@ -126,16 +126,16 @@ export default function AdminDashboard() {
                   )}
                 </div>
                 <p className={`text-[11px] font-medium mb-1 transition-colors duration-300 ${index === 0
-                    ? 'text-muted-foreground/60 group-hover:text-hero/80'
-                    : 'text-muted-foreground/60 group-hover:text-foreground/80'
+                  ? 'text-muted-foreground/60 group-hover:text-hero/80'
+                  : 'text-muted-foreground/60 group-hover:text-foreground/80'
                   }`}>{stat.label}</p>
                 <p className={`text-3xl font-display font-bold transition-colors duration-300 ${index === 0
-                    ? 'text-foreground group-hover:text-hero'
-                    : 'text-foreground group-hover:text-primary'
+                  ? 'text-foreground group-hover:text-hero'
+                  : 'text-foreground group-hover:text-primary'
                   }`}>{stat.value}</p>
                 <p className={`text-[11px] mt-2 flex items-center gap-1 transition-colors duration-300 ${index === 0
-                    ? 'text-muted-foreground/50 group-hover:text-hero/60'
-                    : 'text-muted-foreground/50 group-hover:text-foreground/60'
+                  ? 'text-muted-foreground/50 group-hover:text-hero/60'
+                  : 'text-muted-foreground/50 group-hover:text-foreground/60'
                   }`}>
                   <span className="inline-block w-1 h-1 rounded-full bg-current" />
                   {stat.subtext}
@@ -182,27 +182,28 @@ export default function AdminDashboard() {
           <Card className="overflow-hidden h-full">
             <CardContent className="p-5">
               <div className="flex items-center justify-between mb-5">
-                              <h3 className="font-heading font-semibold text-sm flex items-center gap-2">
-                                <Activity className="w-4 h-4 text-primary" />
-                                Enrollment Trends
-                              </h3>
-                              <Badge variant="secondary" className="text-xs">Last 6 Months</Badge>
-                            </div>
-                            {/* Sparkline visualization from API data */}
-                            <div className="h-48 flex items-end gap-2 px-2">
+                <h3 className="font-heading font-semibold text-sm flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-primary" />
+                  Enrollment Trends
+                </h3>
+                <Badge variant="secondary" className="text-xs">Last 6 Months</Badge>
+              </div>
+              {/* Sparkline chart for enrollment trends */}
+                            <div className="h-48">
                               {enrollmentLoading ? (
-                                <div className="flex-1 flex items-center justify-center text-muted-foreground/50 text-sm">
+                                <div className="h-full flex items-center justify-center text-muted-foreground/50 text-sm">
                                   Loading enrollment data...
                                 </div>
                               ) : enrollmentTrends?.length > 0 ? (
                                 <Sparkline
                                   data={enrollmentTrends}
                                   color="#235347"
-                                  height="100%"
-                                  width="100%"
+                                  height={180}
+                                  dataKey="enrollments"
+                                  nameKey="month"
                                 />
                               ) : (
-                                <div className="flex-1 flex items-center justify-center text-muted-foreground/50 text-sm">
+                                <div className="h-full flex items-center justify-center text-muted-foreground/50 text-sm">
                                   No enrollment data available
                                 </div>
                               )}

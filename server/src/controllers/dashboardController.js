@@ -196,6 +196,61 @@ const getUpcomingDemos = asyncHandler(async (req, res) => {
   return successResponse(res, "Upcoming demos fetched", demos);
 });
 
+const getEnrollmentTrends = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+  const results = await Student.aggregate([
+    {
+      $match: {
+        enrollmentDate: { $gte: sixMonthsAgo },
+        status: "Active",
+      },
+    },
+    {
+      $group: {
+        _id: {
+          year: { $year: "$enrollmentDate" },
+          month: { $month: "$enrollmentDate" },
+        },
+        enrollments: { $sum: 1 },
+      },
+    },
+    { $sort: { "_id.year": 1, "_id.month": 1 } },
+  ]);
+
+  const monthNames = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+
+  const resultsMap = {};
+  results.forEach((r) => {
+    const key = `${r._id.year}-${r._id.month}`;
+    resultsMap[key] = r.enrollments;
+  });
+
+  const chartData = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${d.getMonth() + 1}`;
+    const month = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+    chartData.push({ month, enrollments: resultsMap[key] || 0 });
+  }
+
+  return successResponse(res, "Enrollment trends fetched", chartData);
+});
+
 export {
   getDashboardStats,
   getRevenueChart,
@@ -203,4 +258,5 @@ export {
   getCourseEnrollmentBreakdown,
   getTodayFollowUpList,
   getUpcomingDemos,
+  getEnrollmentTrends,
 };

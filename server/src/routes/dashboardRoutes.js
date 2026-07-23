@@ -7,6 +7,7 @@ import {
   getCourseEnrollmentBreakdown,
   getTodayFollowUpList,
   getUpcomingDemos,
+  getEnrollmentTrends,
 }  from '../controllers/dashboardController.js';
 import { protect }  from '../middleware/authMiddleware.js';
 import { allowOnly }  from '../middleware/roleMiddleware.js';
@@ -19,5 +20,6 @@ router.get("/lead-sources", getLeadSourceBreakdown);
 router.get("/course-enrollment", getCourseEnrollmentBreakdown);
 router.get("/today-followups", getTodayFollowUpList);
 router.get("/upcoming-demos", getUpcomingDemos);
+router.get("/enrollment-trends", getEnrollmentTrends);
 
 export default router;

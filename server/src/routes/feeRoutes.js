@@ -7,6 +7,7 @@ import {
   recordPayment,
   downloadReceipt,
   getRevenueStats,
+  getRevenueDetailed,
 }  from '../controllers/feeController.js';
 import { protect }  from '../middleware/authMiddleware.js';
 import { allowOnly }  from '../middleware/roleMiddleware.js';
@@ -29,5 +30,6 @@ router.get("/pending", allowOnly("admin"), getPendingFees);
 router.get("/overdue", allowOnly("admin"), getOverdueFees);
 router.post("/payment", allowOnly("admin"), validate(paymentSchema), recordPayment);
 router.get("/revenue", allowOnly("admin"), getRevenueStats);
+router.get("/revenue/detailed", allowOnly("admin"), getRevenueDetailed);
 
 export default router;

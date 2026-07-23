@@ -278,6 +278,36 @@ const getRevenueStats = asyncHandler(async (req, res) => {
   const yearStart = hasCustomDateRange ? (dateFrom || startOfYear) : startOfYear;
   const yearEnd = hasCustomDateRange ? (dateTo || endOfYear) : endOfYear;
 
+  // Compute weekly breakdown if single month selected
+  const isSingleMonth = hasCustomDateRange && dateFrom && dateTo && 
+    new Date(dateFrom).getMonth() === new Date(dateTo).getMonth() &&
+    new Date(dateFrom).getFullYear() === new Date(dateTo).getFullYear();
+
+  let weeklyBreakdown = undefined;
+  if (isSingleMonth) {
+    const monthStart = new Date(dateFrom.getFullYear(), dateFrom.getMonth(), 1);
+    const monthEnd = new Date(dateFrom.getFullYear(), dateFrom.getMonth() + 1, 0, 23, 59, 59);
+    const weekly = await Payment.aggregate([
+      { $match: { paymentDate: { $gte: monthStart, $lte: monthEnd } } },
+      {
+        $group: {
+          _id: { week: { $week: "$paymentDate" }, year: { $year: "$paymentDate" } },
+          total: { $sum: "$amount" },
+        }
+      },
+      { $sort: { "_id.year": 1, "_id.week": 1 } },
+      {
+        $project: {
+          _id: 0,
+          week: "$_id.week",
+          year: "$_id.year",
+          total: 1,
+        }
+      }
+    ]);
+    weeklyBreakdown = weekly;
+  }
+
   const [revenueToday, revenueThisMonth, revenueThisYear, totalCollected, pendingTotal, overdueTotal, monthlyBreakdown] =
     await Promise.all([
       Payment.aggregate([
@@ -331,7 +361,62 @@ const getRevenueStats = asyncHandler(async (req, res) => {
     pendingTotal: pendingTotal[0]?.total || 0,
     overdueTotal: overdueTotal[0]?.total || 0,
     monthlyBreakdown,
+    isSingleMonth,
+    weeklyBreakdown,
   });
+});
+
+const getRevenueDetailed = asyncHandler(async (req, res) => {
+  const { dateFrom, dateTo } = req.query;
+  
+  if (!dateFrom || !dateTo) {
+    return errorResponse(res, "dateFrom and dateTo are required", "VALIDATION_ERROR", 400);
+  }
+
+  const from = new Date(dateFrom);
+  const to = new Date(dateTo);
+  to.setHours(23, 59, 59, 999);
+
+  const payments = await Payment.aggregate([
+    { 
+      $match: { 
+        paymentDate: { $gte: from, $lte: to } 
+      } 
+    },
+    {
+      $lookup: {
+        from: "students",
+        localField: "studentId",
+        foreignField: "_id",
+        as: "student"
+      }
+    },
+    { $unwind: "$student" },
+    {
+      $lookup: {
+        from: "installments",
+        localField: "installmentId",
+        foreignField: "_id",
+        as: "installment"
+      }
+    },
+    { $unwind: { path: "$installment", preserveNullAndEmptyArrays: true } },
+    {
+      $project: {
+        _id: 1,
+        paymentDate: 1,
+        amount: 1,
+        paymentMode: 1,
+        receiptNo: 1,
+        "student.name": 1,
+        "student.studentId": 1,
+        "installment.installmentNumber": 1,
+      }
+    },
+    { $sort: { paymentDate: 1 } }
+  ]);
+
+  return successResponse(res, "Detailed revenue data fetched", { payments });
 });
 
 export {
@@ -341,4 +426,5 @@ export {
   recordPayment,
   downloadReceipt,
   getRevenueStats,
+  getRevenueDetailed,
 };

@@ -108,77 +108,78 @@ export default function RevenueAnalytics() {
     };
 
     const handleDateRangeExport = async () => {
-      // If no date range selected, export full year
-      const from = dateFrom || `${year}-01-01`;
-      const to = dateTo || `${year}-12-31`;
+          // If no date range selected, export full year
+          const from = dateFrom || `${year}-01-01`;
+          const to = dateTo || `${year}-12-31`;
 
-      // Fetch detailed payment data for the date range
-      try {
-        const response = await api.get(`/fees/revenue/detailed?dateFrom=${from}&dateTo=${to}`);
-        const payments = response.data?.payments || [];
+          // Fetch detailed payment data for the date range
+          try {
+            const response = await api.get(`/fees/revenue/detailed?dateFrom=${from}&dateTo=${to}`);
+            const payments = response.data?.payments || [];
 
-        if (payments.length === 0) {
-          alert('No payment data found for the selected range');
-          return;
-        }
+            if (payments.length === 0) {
+              alert('No payment data found for the selected range');
+              return;
+            }
 
-        // Group payments by month
-        const monthGroups = {};
-        payments.forEach(p => {
-          const date = new Date(p.paymentDate);
-          const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-          if (!monthGroups[monthKey]) {
-            monthGroups[monthKey] = { payments: [], total: 0 };
+            // Group payments by month
+            const monthGroups = {};
+            payments.forEach(p => {
+              const date = new Date(p.paymentDate);
+              const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+              if (!monthGroups[monthKey]) {
+                monthGroups[monthKey] = { payments: [], total: 0 };
+              }
+              monthGroups[monthKey].payments.push(p);
+              monthGroups[monthKey].total += p.amount;
+            });
+
+            // Build CSV with monthly sections and student details
+            // Format: Month	Revenue
+            // Feb-26	55810
+            // date student-name fees-amount installment-num
+            // date student-name fees-amount installment-num
+            // Using tab-delimited for cleaner alignment
+            const rows = ['Month	Revenue'];
+
+            Object.keys(monthGroups).sort().forEach(monthKey => {
+              const monthData = monthGroups[monthKey];
+              const [year, month] = monthKey.split('-');
+              const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'short', year: '2-digit' });
+
+              // Month header row with total revenue
+              rows.push(`${monthLabel}	${monthData.total}`);
+
+              // Student detail rows under month - format: date student-name fees-amount installment-num
+              monthData.payments.forEach(p => {
+                const student = p.student || {};
+                const paymentDate = new Date(p.paymentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' });
+                const installmentNumber = p.installment?.installmentNumber || 'N/A';
+                rows.push([
+                  paymentDate,
+                  student.name || 'N/A',
+                  p.amount,
+                  installmentNumber
+                ].join('	'));
+              });
+
+              // Empty row separator
+              rows.push('');
+            });
+
+            const csv = rows.join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `revenue-detailed-${from}-to-${to}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+          } catch (error) {
+            console.error('Export failed:', error);
+            alert('Failed to export detailed data');
           }
-          monthGroups[monthKey].payments.push(p);
-          monthGroups[monthKey].total += p.amount;
-        });
-
-        // Build CSV with monthly sections and student details
-        // Format: Month	Revenue
-        // Feb-26	55810
-        // date student-name fees-amount installment-num
-        // date student-name fees-amount installment-num
-        // Using tab-delimited for cleaner alignment
-        const rows = ['Month	Revenue'];
-
-        Object.keys(monthGroups).sort().forEach(monthKey => {
-          const monthData = monthGroups[monthKey];
-          const [year, month] = monthKey.split('-');
-          const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'short', year: '2-digit' });
-
-          // Month header row with total revenue
-          rows.push(`${monthLabel}	${monthData.total}`);
-
-          // Student detail rows under month - format: date student-name fees-amount installment-num
-          monthData.payments.forEach(p => {
-            const student = p.studentId || {};
-            const paymentDate = new Date(p.paymentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' });
-            rows.push([
-              paymentDate,
-              student.name || 'N/A',
-              p.amount,
-              p.installmentNumber || p.installmentId?.installmentNumber || 'N/A'
-            ].join('	'));
-          });
-
-          // Empty row separator
-          rows.push('');
-        });
-
-        const csv = rows.join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `revenue-detailed-${from}-to-${to}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-      } catch (error) {
-        console.error('Export failed:', error);
-        alert('Failed to export detailed data');
-      }
-    };
+        };
 
   return (
     <motion.div
@@ -314,40 +315,51 @@ export default function RevenueAnalytics() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <Skeleton className="h-[350px] w-full rounded-xl" />
-          ) : chartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={350}>
-              {/* Show weekly bar chart when single month selected, otherwise monthly chart */}
-              {revenueData?.isSingleMonth && chartData.length > 0 ? (
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
-                  <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
-                  <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                  <Bar dataKey="revenue" fill="#235347" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              ) : chartType === 'bar' ? (
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
-                  <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
-                  <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                  <Bar dataKey="revenue" fill="#235347" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              ) : (
-                <LineChart data={monthlyData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
-                  <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                  <Line type="monotone" dataKey="revenue" stroke="#235347" strokeWidth={2} dot={{ fill: '#235347', r: 4 }} />
-                </LineChart>
-              )}
-            </ResponsiveContainer>
-          ) : (
+                      <Skeleton className="h-[350px] w-full rounded-xl" />
+                    ) : chartData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height={350}>
+                        {/* Show weekly bar/line chart when single month selected, otherwise monthly chart */}
+                        {revenueData?.isSingleMonth && chartData.length > 0 ? (
+                          chartType === 'bar' ? (
+                            <BarChart data={chartData}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
+                              <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
+                              <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
+                              <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
+                                contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
+                              <Bar dataKey="revenue" fill="#235347" radius={[4, 4, 0, 0]} />
+                            </BarChart>
+                          ) : (
+                            <LineChart data={chartData}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                              <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
+                              <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
+                              <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
+                                contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
+                              <Line type="monotone" dataKey="revenue" stroke="#235347" strokeWidth={2} dot={{ fill: '#235347', r: 4 }} />
+                            </LineChart>
+                          )
+                        ) : chartType === 'bar' ? (
+                          <BarChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
+                            <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
+                            <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
+                            <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
+                              contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
+                            <Bar dataKey="revenue" fill="#235347" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        ) : (
+                          <LineChart data={monthlyData}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                            <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
+                            <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
+                            <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
+                              contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
+                            <Line type="monotone" dataKey="revenue" stroke="#235347" strokeWidth={2} dot={{ fill: '#235347', r: 4 }} />
+                          </LineChart>
+                        )}
+                      </ResponsiveContainer>
+                    ) : (
             <div className="h-64 flex items-center justify-center text-muted-foreground">No revenue data available for selected period</div>
           )}
         </CardContent>

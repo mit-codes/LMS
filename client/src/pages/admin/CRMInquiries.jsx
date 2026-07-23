@@ -116,16 +116,14 @@ export default function CRMInquiries() {
   });
 
   const importLeadsMutation = useMutation({
-    mutationFn: (formData) => api.post('/leads/import', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
-      toast.success('Leads imported successfully');
-      closeImportModal();
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
+      mutationFn: ({ formData, endpoint }) => api.post(endpoint, formData),
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['leads'] });
+        toast.success('Leads imported successfully');
+        closeImportModal();
+      },
+      onError: (err) => toast.error(getErrorMessage(err)),
+    });
 
   const handleCreateLead = (e) => {
     e.preventDefault();
@@ -144,15 +142,20 @@ export default function CRMInquiries() {
   };
 
   const handleImportLeads = (e) => {
-    e.preventDefault();
-    if (!importFile) {
-      toast.error('Please select a CSV/Excel file');
-      return;
-    }
-    const formData = new FormData();
-    formData.append('file', importFile);
-    importLeadsMutation.mutate(formData);
-  };
+      e.preventDefault();
+      if (!importFile) {
+        toast.error('Please select a CSV/Excel file');
+        return;
+      }
+      const formData = new FormData();
+      formData.append('file', importFile);
+    
+      // Use correct endpoint based on file type
+      const isExcel = importFile.name.endsWith('.xlsx') || importFile.name.endsWith('.xls');
+      const endpoint = isExcel ? '/leads/import-excel' : '/leads/import';
+    
+      importLeadsMutation.mutate({ formData, endpoint });
+    };
 
   const downloadTemplate = () => {
     // Create a sample CSV template

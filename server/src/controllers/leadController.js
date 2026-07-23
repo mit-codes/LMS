@@ -505,19 +505,32 @@ const importLeads = asyncHandler(async (req, res) => {
     const row = leadsData[i];
     const rowNum = i + 2;
 
+    const mobile = String(row.mobile || '').trim();
+    
+    if (!mobile) {
+      errors.push(`Row ${rowNum}: Mobile number is required`);
+      continue;
+    }
+
+    if (seenMobiles.has(mobile)) {
+      errors.push(`Row ${rowNum}: Duplicate mobile ${mobile}`);
+      continue;
+    }
+    seenMobiles.add(mobile);
+
     validLeads.push({
-      name: row.name.trim(),
+      name: String(row.name || '').trim(),
       mobile,
-      whatsapp: row.whatsapp?.trim() || '',
-      email: row.email?.trim().toLowerCase() || '',
+      whatsapp: String(row.whatsapp || '').trim(),
+      email: String(row.email || '').trim().toLowerCase(),
       gender: row.gender?.trim() || undefined,
-      education: row.education?.trim() || '',
-      city: row.city?.trim() || '',
+      education: String(row.education || '').trim(),
+      city: String(row.city || '').trim(),
       courseInterested: row.courseinterested?.trim() || undefined,
-      source: row.source.trim(),
-      assignedCounselor: row.assignedcounselor?.trim() || '',
-      notes: row.notes?.trim() || '',
-      status: row.status?.trim() || 'New',
+      source: String(row.source || 'Website').trim(),
+      assignedCounselor: String(row.assignedcounselor || '').trim(),
+      notes: String(row.notes || '').trim(),
+      status: String(row.status || 'New').trim(),
       isConverted: false,
     });
   }
