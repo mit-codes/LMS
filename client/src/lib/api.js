@@ -27,8 +27,9 @@ api.interceptors.response.use(
   (error) => {
     const message = error.response?.data?.message || error.message || 'Something went wrong';
     const status = error.response?.status;
+    const url = error.config?.url || '';
 
-    if (status === 401) {
+    if (status === 401 && !url.includes('/auth/login')) {
       sessionStorage.removeItem('token');
       sessionStorage.removeItem('user');
       window.location.href = '/login';
