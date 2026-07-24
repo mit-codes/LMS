@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight,
-  LayoutGrid, List, Eye, X, Calendar, Upload, Download, FileSpreadsheet
+  LayoutGrid, List, Eye, X, Calendar, Upload, Download, FileSpreadsheet, XCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api, { getErrorMessage } from '@/lib/api';
@@ -16,15 +16,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import toast from 'react-hot-toast';
-
-function useDebounce(value, delay) {
-  const [debouncedValue, setDebouncedValue] = useState(value);
-  useEffect(() => {
-    const handler = setTimeout(() => setDebouncedValue(value), delay);
-    return () => clearTimeout(handler);
-  }, [value, delay]);
-  return debouncedValue;
-}
 
 const statusOrder = [
   'New', 'Contacted', 'Follow-up Pending', 'Demo Scheduled',
@@ -71,7 +62,6 @@ const getStatusColor = (status) => {
 export default function CRMInquiries() {
   const [view, setView] = useState('list');
   const [searchInput, setSearchInput] = useState('');
-  const debouncedSearch = useDebounce(searchInput, 400);
   const [statusFilter, setStatusFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [courseFilter, setCourseFilter] = useState('');
@@ -94,7 +84,16 @@ export default function CRMInquiries() {
   };
 
   const handleApplyFilters = () => {
-    setAppliedFilters({ search: debouncedSearch, status: statusFilter, source: sourceFilter, course: courseFilter });
+    setAppliedFilters({ search: searchInput, status: statusFilter, source: sourceFilter, course: courseFilter });
+    setPage(1);
+  };
+
+  const handleClearFilters = () => {
+    setSearchInput('');
+    setStatusFilter('');
+    setSourceFilter('');
+    setCourseFilter('');
+    setAppliedFilters({ search: '', status: '', source: '', course: '' });
     setPage(1);
   };
 
@@ -116,14 +115,14 @@ export default function CRMInquiries() {
   });
 
   const importLeadsMutation = useMutation({
-      mutationFn: ({ formData, endpoint }) => api.post(endpoint, formData),
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['leads'] });
-        toast.success('Leads imported successfully');
-        closeImportModal();
-      },
-      onError: (err) => toast.error(getErrorMessage(err)),
-    });
+    mutationFn: ({ formData, endpoint }) => api.post(endpoint, formData),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      toast.success('Leads imported successfully');
+      closeImportModal();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
 
   const handleCreateLead = (e) => {
     e.preventDefault();
@@ -142,23 +141,21 @@ export default function CRMInquiries() {
   };
 
   const handleImportLeads = (e) => {
-      e.preventDefault();
-      if (!importFile) {
-        toast.error('Please select a CSV/Excel file');
-        return;
-      }
-      const formData = new FormData();
-      formData.append('file', importFile);
-    
-      // Use correct endpoint based on file type
-      const isExcel = importFile.name.endsWith('.xlsx') || importFile.name.endsWith('.xls');
-      const endpoint = isExcel ? '/leads/import-excel' : '/leads/import';
-    
-      importLeadsMutation.mutate({ formData, endpoint });
-    };
+    e.preventDefault();
+    if (!importFile) {
+      toast.error('Please select a CSV/Excel file');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', importFile);
+
+    const isExcel = importFile.name.endsWith('.xlsx') || importFile.name.endsWith('.xls');
+    const endpoint = isExcel ? '/leads/import-excel' : '/leads/import';
+
+    importLeadsMutation.mutate({ formData, endpoint });
+  };
 
   const downloadTemplate = () => {
-    // Create a sample CSV template
     const headers = ['name', 'mobile', 'whatsapp', 'email', 'gender', 'education', 'city', 'courseInterested', 'source', 'status', 'assignedCounselor', 'notes'];
     const sampleRow = ['John Doe', '9876543210', '9876543210', 'john@example.com', 'Male', 'B.Tech', 'Mumbai', '', 'Website', 'New', '', ''];
     const csv = [headers.join(','), sampleRow.join(',')].join('\n');
@@ -172,10 +169,10 @@ export default function CRMInquiries() {
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ['leads', debouncedSearch, appliedFilters.status, appliedFilters.source, appliedFilters.course, page],
+    queryKey: ['leads', appliedFilters.search, appliedFilters.status, appliedFilters.source, appliedFilters.course, page],
     queryFn: () => {
       const params = new URLSearchParams();
-      if (debouncedSearch) params.set('search', debouncedSearch);
+      if (appliedFilters.search) params.set('search', appliedFilters.search);
       if (appliedFilters.status) params.set('status', appliedFilters.status);
       if (appliedFilters.source) params.set('source', appliedFilters.source);
       if (appliedFilters.course) params.set('courseInterested', appliedFilters.course);
@@ -263,11 +260,8 @@ export default function CRMInquiries() {
             <Button variant="default" size="sm" onClick={handleApplyFilters}>
               <Filter className="w-4 h-4 mr-1" /> Apply
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => {
-              setSearchInput(''); setStatusFilter(''); setSourceFilter(''); setCourseFilter('');
-              setAppliedFilters({ search: '', status: '', source: '', course: '' }); setPage(1);
-            }}>
-              Clear
+            <Button variant="outline" size="sm" onClick={handleClearFilters}>
+              <XCircle className="w-4 h-4 mr-1" /> Clear
             </Button>
           </div>
         </CardContent>
@@ -278,15 +272,13 @@ export default function CRMInquiries() {
         <div className="flex bg-muted/40 rounded-xl p-1">
           <button
             onClick={() => setView('list')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${view === 'list' ? 'bg-white text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'
-              }`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${view === 'list' ? 'bg-white text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'}`}
           >
             <List className="w-4 h-4" /> List View
           </button>
           <button
             onClick={() => setView('kanban')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${view === 'kanban' ? 'bg-white text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'
-              }`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${view === 'kanban' ? 'bg-white text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'}`}
           >
             <LayoutGrid className="w-4 h-4" /> Kanban View
           </button>
@@ -475,71 +467,73 @@ export default function CRMInquiries() {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 8 }}
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh] overflow-hidden"
+                className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col overflow-hidden"
                 onClick={e => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between p-6 border-b border-border/30 shrink-0">
-                  <h2 className="text-lg font-heading font-bold">New Inquiry</h2>
-                  <button onClick={() => closeNewLeadModal()} className="p-2 rounded-xl hover:bg-muted/50 transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
+                <div className="overflow-y-auto max-h-[90vh]">
+                  <div className="sticky top-0 z-10 flex items-center justify-between p-6 border-b border-border/30 bg-white/80 backdrop-blur-sm">
+                    <h2 className="text-lg font-heading font-bold">New Inquiry</h2>
+                    <button onClick={() => closeNewLeadModal()} className="p-2 rounded-xl hover:bg-muted/50 transition-colors">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <form onSubmit={handleCreateLead} className="p-6 space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="col-span-2">
+                        <label className="block text-sm font-medium mb-1.5">Full Name *</label>
+                        <Input value={newLead.name} onChange={e => setNewLead(p => ({ ...p, name: e.target.value }))} placeholder="Enter full name" required />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium mb-1.5">Mobile *</label>
+                        <Input value={newLead.mobile} onChange={e => setNewLead(p => ({ ...p, mobile: e.target.value }))} placeholder="98XXXXXXXX" required />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium mb-1.5">Source *</label>
+                        <Select value={newLead.source} onChange={e => setNewLead(p => ({ ...p, source: e.target.value }))}>
+                          <option value="Website">Website</option>
+                          <option value="Walk-In">Walk-In</option>
+                          <option value="WhatsApp">WhatsApp</option>
+                          <option value="Facebook">Facebook</option>
+                          <option value="Instagram">Instagram</option>
+                          <option value="Google Ads">Google Ads</option>
+                          <option value="Referral">Referral</option>
+                          <option value="JustDial">JustDial</option>
+                          <option value="Other">Other</option>
+                        </Select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium mb-1.5">Email *</label>
+                        <Input type="email" value={newLead.email} onChange={e => setNewLead(p => ({ ...p, email: e.target.value }))} placeholder="email@example.com" required />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium mb-1.5">WhatsApp</label>
+                        <Input value={newLead.whatsapp} onChange={e => setNewLead(p => ({ ...p, whatsapp: e.target.value }))} placeholder="98XXXXXXXX" />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-sm font-medium mb-1.5">Course Interested</label>
+                        <Select value={newLead.courseInterested} onChange={e => setNewLead(p => ({ ...p, courseInterested: e.target.value }))}>
+                          <option value="">Select course</option>
+                          {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                        </Select>
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-sm font-medium mb-1.5">Notes</label>
+                        <Textarea
+                          value={newLead.notes}
+                          onChange={e => setNewLead(p => ({ ...p, notes: e.target.value }))}
+                          placeholder="Additional notes..."
+                          rows={3}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-3 pt-4 border-t border-border/30">
+                      <Button type="button" variant="outline" onClick={() => closeNewLeadModal()}>Cancel</Button>
+                      <Button type="submit" disabled={createLeadMutation.isPending}>
+                        {createLeadMutation.isPending ? 'Creating...' : 'Create Inquiry'}
+                      </Button>
+                    </div>
+                  </form>
                 </div>
-                <form onSubmit={handleCreateLead} className="p-6 space-y-4 overflow-y-auto">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="col-span-2">
-                      <label className="block text-sm font-medium mb-1.5">Full Name *</label>
-                      <Input value={newLead.name} onChange={e => setNewLead(p => ({ ...p, name: e.target.value }))} placeholder="Enter full name" required />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-1.5">Mobile *</label>
-                      <Input value={newLead.mobile} onChange={e => setNewLead(p => ({ ...p, mobile: e.target.value }))} placeholder="98XXXXXXXX" required />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-1.5">Source *</label>
-                      <Select value={newLead.source} onChange={e => setNewLead(p => ({ ...p, source: e.target.value }))}>
-                        <option value="Website">Website</option>
-                        <option value="Walk-In">Walk-In</option>
-                        <option value="WhatsApp">WhatsApp</option>
-                        <option value="Facebook">Facebook</option>
-                        <option value="Instagram">Instagram</option>
-                        <option value="Google Ads">Google Ads</option>
-                        <option value="Referral">Referral</option>
-                        <option value="JustDial">JustDial</option>
-                        <option value="Other">Other</option>
-                      </Select>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-1.5">Email *</label>
-                      <Input type="email" value={newLead.email} onChange={e => setNewLead(p => ({ ...p, email: e.target.value }))} placeholder="email@example.com" required />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-1.5">WhatsApp</label>
-                      <Input value={newLead.whatsapp} onChange={e => setNewLead(p => ({ ...p, whatsapp: e.target.value }))} placeholder="98XXXXXXXX" />
-                    </div>
-                    <div className="col-span-2">
-                      <label className="block text-sm font-medium mb-1.5">Course Interested</label>
-                      <Select value={newLead.courseInterested} onChange={e => setNewLead(p => ({ ...p, courseInterested: e.target.value }))}>
-                        <option value="">Select course</option>
-                        {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                      </Select>
-                    </div>
-                    <div className="col-span-2">
-                      <label className="block text-sm font-medium mb-1.5">Notes</label>
-                      <Textarea
-                        value={newLead.notes}
-                        onChange={e => setNewLead(p => ({ ...p, notes: e.target.value }))}
-                        placeholder="Additional notes..."
-                        rows={3}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-3 pt-4 border-t border-border/30">
-                    <Button type="button" variant="outline" onClick={() => closeNewLeadModal()}>Cancel</Button>
-                    <Button type="submit" disabled={createLeadMutation.isPending}>
-                      {createLeadMutation.isPending ? 'Creating...' : 'Create Inquiry'}
-                    </Button>
-                  </div>
-                </form>
               </motion.div>
             </motion.div>
           )}
@@ -581,29 +575,33 @@ export default function CRMInquiries() {
                       </a>{" "}
                       for the correct format.
                     </p>
-                    <div className="border-2 border-dashed border-border/60 rounded-xl p-6 text-center hover:border-primary/40 transition-colors">
-                      <FileSpreadsheet className="w-10 h-10 mx-auto mb-3 text-muted-foreground/40" />
-                      <p className="text-sm font-medium mb-2">Choose a CSV/Excel File</p>
-                      <p className="text-xs text-muted-foreground mb-4">CSV, XLSX (max 5MB)</p>
-                      <input
-                        type="file"
-                        accept=".csv,.xlsx,.xls"
-                        onChange={handleImportFileChange}
-                        className="hidden"
-                        id="import-file-input"
-                      />
-                      <Button variant="outline" onClick={() => document.getElementById('import-file-input')?.click()}>
-                        <Upload className="w-4 h-4 mr-2" />
-                        Browse File
-                      </Button>
-                      {importFile && (
-                        <span className="text-sm text-muted-foreground ml-2">{importFile.name}</span>
-                      )}
-                    </div>
+                    <input
+                      type="file"
+                      accept=".csv,.xlsx,.xls"
+                      onChange={handleImportFileChange}
+                      className="sr-only"
+                      id="import-file"
+                      ref={e => e && e.style.display === 'none'}
+                    />
+                    <label htmlFor="import-file" className="flex items-center justify-center w-full h-24 border-2 border-dashed border-border/50 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors">
+                      <FileSpreadsheet className="w-8 h-8 text-muted-foreground/50 mb-2" />
+                      <p className="text-sm text-muted-foreground">Drag & drop or click to select file</p>
+                    </label>
+                    {importFile && (
+                      <div className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <FileSpreadsheet className="w-5 h-5 text-green-600" />
+                          <span className="text-sm font-medium text-green-800">{importFile.name}</span>
+                        </div>
+                        <button type="button" onClick={() => setImportFile(null)} className="text-green-600 hover:text-green-800">
+                          <XCircle className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div className="flex justify-end gap-3 pt-4 border-t border-border/30">
                     <Button type="button" variant="outline" onClick={() => closeImportModal()}>Cancel</Button>
-                    <Button type="submit" disabled={!importFile || importLeadsMutation.isPending}>
+                    <Button type="submit" disabled={importLeadsMutation.isPending || !importFile}>
                       {importLeadsMutation.isPending ? 'Importing...' : 'Import Leads'}
                     </Button>
                   </div>

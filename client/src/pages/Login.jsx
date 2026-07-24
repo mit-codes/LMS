@@ -5,15 +5,15 @@ import { motion } from 'framer-motion';
 import useAuthStore from '@/store/authStore';
 
 export default function LoginPage() {
-  const [activeTab, setActiveTab] = useState('staff');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const { login, isLoading, error } = useAuthStore();
+  const { login, isLoading, error, clearError } = useAuthStore();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    clearError();
     const result = await login(email, password);
     if (result.success) {
       if (result.user.role === 'admin') {
@@ -102,35 +102,11 @@ export default function LoginPage() {
           </div>
 
           <div className="mb-8">
-            <h2 className="text-3xl font-display font-bold text-foreground mb-2">Welcome back</h2>
-            <p className="text-muted-foreground/60">Sign in to access your dashboard</p>
-          </div>
+                      <h2 className="text-3xl font-display font-bold text-foreground mb-2">Welcome back</h2>
+                      <p className="text-muted-foreground/60">Sign in to access your dashboard</p>
+                    </div>
 
-          {/* Tabs */}
-          <div className="flex bg-muted/40 rounded-xl p-1 mb-8">
-            <button
-              onClick={() => setActiveTab('staff')}
-              className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200 ease-apple ${
-                activeTab === 'staff'
-                  ? 'bg-white text-foreground shadow-soft'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Staff Login
-            </button>
-            <button
-              onClick={() => setActiveTab('student')}
-              className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200 ease-apple ${
-                activeTab === 'student'
-                  ? 'bg-white text-foreground shadow-soft'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Student Login
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
+                    <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
@@ -143,23 +119,21 @@ export default function LoginPage() {
             )}
 
             <div className="space-y-2">
-              <label className="block text-sm font-medium text-foreground/80">
-                {activeTab === 'staff' ? 'Email Address' : 'Student ID'}
-              </label>
-              <div className="relative group">
-                <input
-                  type={activeTab === 'staff' ? 'email' : 'text'}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={activeTab === 'staff' ? 'admin@toptel.com' : 'TSA-2024-001'}
-                  className="w-full h-12 pl-12 pr-4 rounded-xl border border-border/60 bg-white text-sm transition-all duration-200 ease-apple focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/30 focus:bg-white placeholder:text-muted-foreground/40"
-                  required
-                />
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40 transition-colors duration-200 group-focus-within:text-primary">
-                  <Mail className="w-[18px] h-[18px]" />
-                </span>
-              </div>
-            </div>
+                          <label className="block text-sm font-medium text-foreground/80">Email Address</label>
+                          <div className="relative group">
+                            <input
+                              type="email"
+                              value={email}
+                              onChange={(e) => { setEmail(e.target.value); clearError(); }}
+                              placeholder="admin@toptel.com"
+                              className="w-full h-12 pl-12 pr-4 rounded-xl border border-border/60 bg-white text-sm transition-all duration-200 ease-apple focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/30 focus:bg-white placeholder:text-muted-foreground/40"
+                              required
+                            />
+                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40 transition-colors duration-200 group-focus-within:text-primary">
+                              <Mail className="w-[18px] h-[18px]" />
+                            </span>
+                          </div>
+                        </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
