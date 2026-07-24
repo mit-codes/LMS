@@ -48,7 +48,10 @@ const getAllStudents = asyncHandler(async (req, res) => {
 const getStudentById = asyncHandler(async (req, res) => {
   const student = await Student.findById(req.params.id)
     .populate("courseId")
-    .populate("batchId")
+    .populate({
+      path: "batchId",
+      populate: { path: "courseId", select: "name" }
+    })
     .populate("leadId", "name source")
     .populate("userId", "email lastLogin");
 

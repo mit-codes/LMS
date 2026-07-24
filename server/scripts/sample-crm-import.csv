@@ -1,0 +1,31 @@
+name,mobile,whatsapp,email,gender,education,city,courseInterested,source,assignedCounselor,notes,status
+Priya Mehta,9876543201,9876543201,priya.mehta@email.com,Female,B.Tech,Pune,Full Stack Web Development,WhatsApp,Rajesh,Interested in full stack course,New
+Rahul Verma,9876543202,,rahul.v@gmail.com,Male,MCA,Mumbai,Data Science & Machine Learning,Facebook,Priya,Asked about placement support,New
+Sneha Patil,9876543203,9876543203,sneha.p@outlook.com,Female,BCA,Pune,Python Programming,Walk-In,Amit,Walked in for inquiry,Contacted
+Amit Sharma,9876543204,,amit.sharma@email.com,Male,B.Tech,Bangalore,Cloud Computing (AWS),Google Ads,Sneha,Came through Google ad campaign,Follow-up Pending
+Neha Gupta,9876543205,9876543205,neha.gupta@yahoo.com,Female,MBA,Delhi,Digital Marketing,Instagram,Vikram,Downloaded brochure from Instagram,New
+Vikram Singh,9876543225,,vikram.s@gmail.com,Male,B.Sc,Mumbai,UI/UX Design,Referral,Rajesh,Referred by existing student Arjun,Contacted
+Ananya Desai,9876543206,9876543206,ananya.d@email.com,Female,Diploma,Pune,Mobile App Development (React Native),Website,Priya,Filled contact form on website,Demo Scheduled
+Rohit Kumar,9876543208,9876543208,rohit.k@email.com,Male,M.Tech,Hyderabad,Data Science & Machine Learning,JustDial,Amit,Found us on JustDial,Interested
+Kavya Nair,9876543209,,kavya.nair@email.com,Female,B.Tech,Chennai,Full Stack Web Development,WhatsApp,Sneha,Asked about weekend batch timings,New
+Suresh Patel,9876543210,9876543210,suresh.p@email.com,Male,BCA,Ahmedabad,Cybersecurity Fundamentals,Facebook,Vikram,Concerned about course fees,Follow-up Pending
+Meera Joshi,9876543211,,meera.joshi@email.com,Female,M.Sc,Pune,Data Science & Machine Learning,Google Ads,Rajesh,Completed demo session,Demo Attended
+Karan Malhotra,9876543212,9876543212,karan.m@gmail.com,Male,B.Tech,Delhi,Cloud Computing (AWS),Instagram,Priya,Already enrolled in Python course,Interested
+Pooja Reddy,9876543213,,pooja.r@email.com,Female,B.Tech,Hyderabad,Full Stack Web Development,Walk-In,Amit,Walked in with friend,New
+Deepak Verma,9876543214,9876543214,deepak.v@email.com,Male,MBA,Mumbai,Digital Marketing,Referral,Sneha,Referred by corporate HR,Contacted
+Anjali Iyer,9876543215,,anjali.iyer@email.com,Female,MCA,Bangalore,Mobile App Development (React Native),Website,Vikram,Interested in React Native,New
+Nitin Joshi,9876543216,9876543216,nitin.j@email.com,Male,B.Tech,Pune,Python Programming,WhatsApp,Rajesh,Working professional looking for career switch,Follow-up Pending
+Shreya Bansal,9876543217,,shreya.b@email.com,Female,B.Sc,Delhi,UI/UX Design,Instagram,Priya,Design enthusiast,Contacted
+Mohit Agarwal,9876543218,9876543218,mohit.a@email.com,Male,Diploma,Kolkata,Mobile App Development (React Native),JustDial,Amit,Wants to build own app,Interested
+Ritu Sharma,9876543219,,ritu.sharma@email.com,Female,B.Tech,Mumbai,Data Science & Machine Learning,Google Ads,Sneha,From analytics background,New
+Sanjay Kulkarni,9876543220,9876543220,sanjay.k@email.com,Male,B.Tech,Pune,Full Stack Web Development,Facebook,Vikram,Fresh graduate looking for training,Contacted
+Aditya Rao,9876543221,,aditya.rao@email.com,Male,M.Tech,Bangalore,Cybersecurity Fundamentals,Walk-In,Rajesh,Security professional wanting certification,New
+Shilpa Menon,9876543222,9876543222,shilpa.m@email.com,Female,BCA,Kochi,UI/UX Design,WhatsApp,Priya,Graphic designer transitioning to UX,Follow-up Pending
+Gaurav Tiwari,9876543223,,gaurav.t@email.com,Male,B.Tech,Lucknow,Cloud Computing (AWS),Website,Amit,Already has basic AWS knowledge,Interested
+Riya Banerjee,9876543224,9876543224,riya.b@email.com,Female,MBA,Kolkata,Digital Marketing,Instagram,Sneha,Wants to start own agency,New
+Sumit Chatterjee,9876543231,,sumit.c@email.com,Male,B.Tech,Kolkata,Full Stack Web Development,Referral,Vikram,Referred by alumni network,Contacted
+Tara Kulkarni,9876543226,9876543226,tara.k@email.com,Female,B.Tech,Pune,Python Programming,Google Ads,Rajesh,Python beginner,New
+Manav Singh,9876543227,,manav.singh@email.com,Male,B.Tech,Jaipur,Mobile App Development (React Native),JustDial,Priya,Building startup,Follow-up Pending
+Kavita Deshmukh,9876543228,9876543228,kavita.d@email.com,Female,MCA,Pune,Data Science & Machine Learning,WhatsApp,Amit,Already knows Python basics,Demo Scheduled
+Ajay Pandey,9876543229,,ajay.p@email.com,Male,B.Tech,Lucknow,Cybersecurity Fundamentals,Facebook,Sneha,IT professional wanting security skills,Contacted
+Nisha Agarwal,9876543230,9876543230,nisha.a@email.com,Female,B.Tech,Delhi,Full Stack Web Development,Instagram,Vikram,Career break returning to tech,New

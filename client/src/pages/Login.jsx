@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, GraduationCap, ArrowRight, Sparkles, Mail, Lock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import useAuthStore from '@/store/authStore';
+import toast from 'react-hot-toast';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -12,17 +13,19 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    clearError();
-    const result = await login(email, password);
-    if (result.success) {
-      if (result.user.role === 'admin') {
-        navigate('/admin/dashboard');
+      e.preventDefault();
+      clearError();
+      const result = await login(email, password);
+      if (result.success) {
+        if (result.user.role === 'admin') {
+          navigate('/admin/dashboard');
+        } else {
+          navigate('/student/dashboard');
+        }
       } else {
-        navigate('/student/dashboard');
+        toast.error(result.message || 'Invalid credentials. Please try again.');
       }
-    }
-  };
+    };
 
   return (
     <div className="min-h-screen flex relative overflow-hidden">

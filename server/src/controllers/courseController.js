@@ -9,7 +9,12 @@ const getAllCourses = asyncHandler(async (req, res) => {
   const filter = {};
 
   if (status) filter.status = status;
-  if (search) filter.name = { $regex: search, $options: "i" };
+  if (search) {
+    filter.$or = [
+      { name: { $regex: search, $options: "i" } },
+      { description: { $regex: search, $options: "i" } },
+    ];
+  }
 
   const courses = await Course.find(filter).sort({ createdAt: -1 });
 

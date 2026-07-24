@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Edit, MapPin, GraduationCap, Users, X, Save, Calendar, BookOpen, FileText } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Edit, MapPin, GraduationCap, Users, X, Save, Calendar, FileText, Clock, IndianRupee, CheckCircle, AlertCircle, BookOpen } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +18,10 @@ const statusColors = {
   Dropped: 'destructive',
 };
 
+function formatCurrency(amount) {
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
+}
+
 export default function StudentProfile() {
   const { id } = useParams();
   const queryClient = useQueryClient();
@@ -30,6 +33,42 @@ export default function StudentProfile() {
     queryKey: ['student', id],
     queryFn: () => api.get(`/students/${id}`).then(r => r.data),
   });
+
+  // Fetch fee data for summary
+  const { data: feeData } = useQuery({
+    queryKey: ['student-fees', id],
+    queryFn: () => api.get(`/fees/student/${id}`).then(r => r.data),
+    enabled: !!id,
+  });
+
+  const feeStructure = feeData?.feeStructure;
+
+  // Fetch attendance data
+  const { data: attendanceData } = useQuery({
+    queryKey: ['student-attendance', id],
+    queryFn: async () => {
+      const res = await api.get(`/students/${id}/attendance`);
+      // Handle both API response formats: {data: {totalSessions, ...}} or {data: {summary: {...}}}
+      const data = res.data?.data || res.data;
+      // If data has stats property use it, else use data directly
+      return data?.stats || data || { totalSessions: 0, presentCount: 0, absentCount: 0, lateCount: 0, percentage: 0 };
+    },
+    enabled: !!id,
+  });
+
+  const { data: attendanceCalendarData } = useQuery({
+    queryKey: ['student-attendance-calendar', id],
+    queryFn: async () => {
+      const res = await api.get(`/students/${id}/attendance/calendar`);
+      // res is the unwrapped response body: { success, message, data: { calendar, stats } }
+      // res.data contains { calendar: [...], stats: {...} }
+      return res.data || { calendar: [], stats: {} };
+    },
+    enabled: !!id,
+  });
+
+  const attendanceSummary = attendanceData || { totalSessions: 0, presentCount: 0, absentCount: 0, lateCount: 0, percentage: 0 };
+  const attendanceCalendar = attendanceCalendarData?.calendar || [];
 
   const updateMutation = useMutation({
     mutationFn: (data) => api.put(`/students/${id}`, data),
@@ -133,9 +172,10 @@ export default function StudentProfile() {
                   Admission: {student.enrollmentDate ? new Date(student.enrollmentDate).toLocaleDateString() : 'N/A'}
                 </p>
                 {student.leadId && (
-                  <p className="text-sm text-muted-foreground">
-                    Source: <Badge variant="secondary">{student.leadId.source || 'N/A'}</Badge>
-                  </p>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span>Source:</span>
+                    <Badge variant="secondary">{student.leadId.source || 'N/A'}</Badge>
+                  </div>
                 )}
               </div>
             </div>
@@ -379,6 +419,42 @@ export default function StudentProfile() {
         {/* Fees Tab */}
         {activeTab === 'fees' && (
           <TabsContent>
+            {feeStructure && (
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <Card>
+                  <CardContent className="p-5">
+                    <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                      <IndianRupee className="w-4 h-4" /> Total Fee
+                    </p>
+                    <p className="text-xl font-bold">{formatCurrency(feeStructure.totalFee)}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-5">
+                    <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                      <IndianRupee className="w-4 h-4" /> Net Payable
+                    </p>
+                    <p className="text-xl font-bold">{formatCurrency(feeStructure.netPayable)}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-5">
+                    <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                      <CheckCircle className="w-4 h-4 text-green-600" /> Paid
+                    </p>
+                    <p className="text-xl font-bold text-green-600">{formatCurrency(feeStructure.amountPaid)}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-5">
+                    <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                      <AlertCircle className="w-4 h-4 text-yellow-600" /> Pending
+                    </p>
+                    <p className="text-xl font-bold text-yellow-600">{formatCurrency(feeStructure.amountPending)}</p>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
             {student.installments?.length > 0 ? (
               <Card>
                 <CardHeader>
@@ -393,7 +469,7 @@ export default function StudentProfile() {
                           <p className="text-xs text-muted-foreground">Due: {new Date(inst.dueDate).toLocaleDateString()}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-sm font-semibold">₹{inst.amount?.toLocaleString?.() || inst.amount}</p>
+                          <p className="text-sm font-semibold">{formatCurrency(inst.amount)}</p>
                           <Badge variant={inst.status === 'Paid' ? 'success' : inst.status === 'Overdue' ? 'destructive' : 'warning'}>
                             {inst.status}
                           </Badge>
@@ -417,11 +493,113 @@ export default function StudentProfile() {
         {/* Attendance Tab */}
         {activeTab === 'attendance' && (
           <TabsContent>
+            {/* Attendance Summary Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
+              <Card>
+                <CardContent className="p-5">
+                  <p className="text-xs text-muted-foreground mb-1">Total Sessions</p>
+                  <p className="text-xl font-bold">{attendanceSummary.totalSessions}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-5">
+                  <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                    <CheckCircle className="w-4 h-4 text-green-600" /> Present
+                  </p>
+                  <p className="text-xl font-bold text-green-600">{attendanceSummary.presentCount}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-5">
+                  <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                    <AlertCircle className="w-4 h-4 text-red-600" /> Absent
+                  </p>
+                  <p className="text-xl font-bold text-red-600">{attendanceSummary.absentCount}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-5">
+                  <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                    <Clock className="w-4 h-4 text-yellow-600" /> Late
+                  </p>
+                  <p className="text-xl font-bold text-yellow-600">{attendanceSummary.lateCount}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-5">
+                  <p className="text-xs text-muted-foreground mb-1">Attendance %</p>
+                  <p className="text-xl font-bold">{attendanceSummary.percentage}%</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Attendance Records Table */}
             <Card>
-              <CardContent className="p-12 text-center">
-                <Calendar className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
-                <p className="text-muted-foreground">Attendance records will appear here.</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">Track daily attendance and topic coverage.</p>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-primary" />
+                  Attendance Records
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {attendanceCalendar.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Calendar className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
+                    <p className="text-muted-foreground">No attendance records found.</p>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-border overflow-hidden">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-border bg-muted/50">
+                          <th className="h-11 px-4 text-left align-middle font-medium text-muted-foreground/70 text-xs uppercase tracking-wider">Date</th>
+                          <th className="h-11 px-4 text-left align-middle font-medium text-muted-foreground/70 text-xs uppercase tracking-wider">Day</th>
+                          <th className="h-11 px-4 text-left align-middle font-medium text-muted-foreground/70 text-xs uppercase tracking-wider">Status</th>
+                          <th className="h-11 px-4 text-left align-middle font-medium text-muted-foreground/70 text-xs uppercase tracking-wider">Batch</th>
+                          <th className="h-11 px-4 text-left align-middle font-medium text-muted-foreground/70 text-xs uppercase tracking-wider">Faculty</th>
+                          <th className="h-11 px-4 text-left align-middle font-medium text-muted-foreground/70 text-xs uppercase tracking-wider">Topic / Notes</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {attendanceCalendar.map((record, idx) => (
+                          <tr
+                            key={`${record.date}-${idx}`}
+                            className={`border-b border-border/50 transition-colors duration-200 ease-apple hover:bg-muted/30 ${record.status === 'Present' ? 'bg-green-50/40' :
+                              record.status === 'Late' ? 'bg-yellow-50/40' :
+                                record.status === 'Absent' ? 'bg-red-50/40' :
+                                  'bg-white'
+                              }`}
+                          >
+                            <td className="p-4 align-middle text-sm font-medium whitespace-nowrap">
+                              {new Date(record.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                            </td>
+                            <td className="p-4 align-middle text-sm text-muted-foreground whitespace-nowrap">
+                              {new Date(record.date).toLocaleDateString('en-IN', { weekday: 'short' })}
+                            </td>
+                            <td className="p-4 align-middle whitespace-nowrap">
+                              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${record.status === 'Present' ? 'bg-green-100 text-green-700' :
+                                record.status === 'Late' ? 'bg-yellow-100 text-yellow-700' :
+                                  record.status === 'Absent' ? 'bg-red-100 text-red-700' :
+                                    'bg-gray-100 text-gray-700'
+                                }`}>
+                                {record.status}
+                              </span>
+                            </td>
+                            <td className="p-4 align-middle text-sm text-muted-foreground truncate max-w-[160px]">
+                              {record.batchName || '—'}
+                            </td>
+                            <td className="p-4 align-middle text-sm text-muted-foreground truncate max-w-[120px]">
+                              {record.facultyName || '—'}
+                            </td>
+                            <td className="p-4 align-middle text-sm text-muted-foreground truncate max-w-[140px]">
+                              {record.topic || record.notes || '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

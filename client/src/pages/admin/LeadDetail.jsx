@@ -2,13 +2,13 @@ import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Phone, Mail, MessageSquare, Calendar, Edit,
   Share2, UserPlus, Clock, CheckCircle, X,
   ChevronDown, AlertTriangle
 } from 'lucide-react';
-import api from '@/lib/api';
+import api, { getErrorMessage } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -63,6 +63,28 @@ export default function LeadDetail() {
 
   const selectedCourse = useMemo(() => courses.find(c => c._id === convertData.courseId), [courses, convertData.courseId]);
 
+  const handleCourseChange = (courseId) => {
+    const course = courses.find(c => c._id === courseId);
+    setConvertData(p => ({
+      ...p,
+      courseId,
+      batchId: '',
+      totalFee: course?.totalFee?.toString() || '',
+      netPayable: course?.totalFee?.toString() || '',
+      discount: '',
+    }));
+  };
+
+  const handleDiscountChange = (discount) => {
+    const totalFee = parseFloat(convertData.totalFee) || 0;
+    const discountVal = parseFloat(discount) || 0;
+    setConvertData(p => ({
+      ...p,
+      discount,
+      netPayable: (totalFee - discountVal).toString(),
+    }));
+  };
+
   const installmentPlan = useMemo(() => {
     const count = parseInt(convertData.installments) || 1;
     const net = parseFloat(convertData.netPayable) || 0;
@@ -94,7 +116,7 @@ export default function LeadDetail() {
       toast.success('Lead updated successfully');
       setShowEditModal(false);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const addFollowUpMutation = useMutation({
@@ -105,7 +127,7 @@ export default function LeadDetail() {
       setFollowUpNotes('');
       setFollowUpDate('');
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const scheduleDemoMutation = useMutation({
@@ -115,7 +137,7 @@ export default function LeadDetail() {
       toast.success('Demo scheduled successfully');
       setShowDemoModal(false);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const updateStatusMutation = useMutation({
@@ -125,7 +147,7 @@ export default function LeadDetail() {
       toast.success('Status updated');
       setShowStatusModal(false);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const convertMutation = useMutation({
@@ -136,7 +158,7 @@ export default function LeadDetail() {
       setShowConvertModal(false);
       navigate(`/admin/students/${res.data?.student?._id || ''}`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const handleFollowUp = (e) => {
@@ -189,17 +211,18 @@ export default function LeadDetail() {
   };
 
   const openConvertModal = () => {
-    setConvertData({
-      courseId: lead?.courseInterested?._id || '',
-      batchId: '',
-      totalFee: selectedCourse?.totalFee?.toString() || '',
-      netPayable: selectedCourse?.totalFee?.toString() || '',
-      installments: '1',
-      discount: '',
-      discountReason: '',
-    });
-    setShowConvertModal(true);
-  };
+      const course = courses.find(c => c._id === lead?.courseInterested?._id);
+      setConvertData({
+        courseId: lead?.courseInterested?._id || '',
+        batchId: '',
+        totalFee: course?.totalFee?.toString() || '',
+        netPayable: course?.totalFee?.toString() || '',
+        installments: '1',
+        discount: '',
+        discountReason: '',
+      });
+      setShowConvertModal(true);
+    };
 
   const openEditModal = () => {
     setEditLead({
@@ -586,9 +609,24 @@ export default function LeadDetail() {
       )}
 
       {/* Convert to Student Modal */}
-      {showConvertModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowConvertModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+      {createPortal(
+        <AnimatePresence>
+          {showConvertModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+              onClick={() => setShowConvertModal(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh] overflow-hidden"
+                onClick={e => e.stopPropagation()}
+              >
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">Convert to Student</h2>
               <button onClick={() => setShowConvertModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
@@ -604,7 +642,7 @@ export default function LeadDetail() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
                   <label className="text-sm font-medium">Course *</label>
-                  <Select value={convertData.courseId} onChange={e => setConvertData(p => ({ ...p, courseId: e.target.value, batchId: '', totalFee: '', netPayable: '' }))} required>
+                  <Select value={convertData.courseId} onChange={e => handleCourseChange(e.target.value)} required>
                     <option value="">Select course</option>
                     {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
                   </Select>
@@ -624,41 +662,39 @@ export default function LeadDetail() {
               </div>
 
               {/* Fee Details */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium">Total Fee (₹) *</label>
-                  <Input type="number" value={convertData.totalFee} onChange={e => setConvertData(p => ({ ...p, totalFee: e.target.value }))} required />
-                </div>
-                <div>
-                  <label className="text-sm font-medium">Discount (₹)</label>
-                  <Input type="number" value={convertData.discount} onChange={e => setConvertData(p => ({ ...p, discount: e.target.value }))} />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Net Payable (₹) *</label>
-                  <Input type="number" value={convertData.netPayable} onChange={e => setConvertData(p => ({ ...p, netPayable: e.target.value }))} required />
-                </div>
-              </div>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label className="text-sm font-medium">Total Fee (₹) *</label>
+                                <Input type="number" value={convertData.totalFee} onChange={e => setConvertData(p => ({ ...p, totalFee: e.target.value, netPayable: (parseFloat(e.target.value) - parseFloat(convertData.discount || 0)).toString() }))} required />
+                              </div>
+                              <div>
+                                <label className="text-sm font-medium">Discount (₹)</label>
+                                <Input type="number" min="0" value={convertData.discount} onChange={e => handleDiscountChange(e.target.value)} placeholder="0" />
+                              </div>
+                              <div className="col-span-2">
+                                <label className="text-sm font-medium">Net Payable (₹) *</label>
+                                <Input type="number" value={convertData.netPayable} required className="bg-muted/50 cursor-not-allowed" readOnly />
+                              </div>
+                            </div>
 
               {/* Installments */}
               <div>
                 <label className="text-sm font-medium">Number of Installments</label>
-                <Input type="number" min="1" value={convertData.installments} onChange={e => setConvertData(p => ({ ...p, installments: e.target.value }))} />
+                <Input type="number" min="1" value={convertData.installments} onChange={e => setConvertData(p => ({ ...p, installments: e.target.value }))} className="appearance-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
               </div>
 
               {/* Installment Preview */}
-              {installmentPlan.length > 0 && (
-                <div className="p-3 rounded-lg bg-surface border border-border">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase mb-2">Installment Plan</p>
-                  <div className="space-y-1.5">
-                    {installmentPlan.map((inst) => (
-                      <div key={inst.installmentNumber} className="flex items-center justify-between text-sm">
-                        <span>#{inst.installmentNumber} — {new Date(inst.dueDate).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span>
-                        <span className="font-medium">₹{inst.amount.toLocaleString('en-IN')}</span>
-                      </div>
-                    ))}
+              {installmentPlan.length > 0 && (() => {
+                const count = installmentPlan.length;
+                const perMonth = installmentPlan[0].amount;
+                const total = parseFloat(convertData.netPayable) || 0;
+                return (
+                  <div className="p-3 rounded-lg bg-surface border border-border">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase mb-1">Installment Plan</p>
+                    <p className="text-sm font-medium">{count} × ₹{perMonth.toLocaleString('en-IN')} per month <span className="text-muted-foreground font-normal">(Total: ₹{total.toLocaleString('en-IN')})</span></p>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* First Payment Warning */}
               <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200">
@@ -683,8 +719,10 @@ export default function LeadDetail() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>,
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
         document.body
       )}
     </div>

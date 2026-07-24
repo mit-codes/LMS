@@ -8,7 +8,13 @@ const getAllFaculty = asyncHandler(async (req, res) => {
   const filter = {};
 
   if (status) filter.status = status;
-  if (search) filter.name = { $regex: search, $options: "i" };
+  if (search) {
+    filter.$or = [
+      { name: { $regex: search, $options: "i" } },
+      { mobile: { $regex: search, $options: "i" } },
+      { email: { $regex: search, $options: "i" } },
+    ];
+  }
 
   const faculty = await Faculty.find(filter).populate("courses", "name").sort({ createdAt: -1 });
 

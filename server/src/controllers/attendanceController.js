@@ -1,8 +1,8 @@
-import asyncHandler  from 'express-async-handler';
-import Attendance  from '../models/Attendance.js';
-import Batch  from '../models/Batch.js';
-import Student  from '../models/Student.js';
-import { successResponse, errorResponse, listResponse }  from '../utils/apiResponse.js';
+import asyncHandler from 'express-async-handler';
+import Attendance from '../models/Attendance.js';
+import Batch from '../models/Batch.js';
+import Student from '../models/Student.js';
+import { successResponse, errorResponse, listResponse } from '../utils/apiResponse.js';
 import { notifyStudent, notifyAdmins } from '../utils/createNotification.js';
 
 const getBatchSessions = asyncHandler(async (req, res) => {
@@ -127,8 +127,7 @@ const markAttendance = asyncHandler(async (req, res) => {
 });
 
 const getStudentAttendance = asyncHandler(async (req, res) => {
-  const studentIdParam = req.params.studentId;
-  const studentId = req.user.role === "student" ? req.user.studentRef : studentIdParam;
+  const studentId = req.params.id;
 
   if (!studentId) {
     return errorResponse(res, "Student ID is required", "VALIDATION_ERROR", 400);
@@ -139,23 +138,36 @@ const getStudentAttendance = asyncHandler(async (req, res) => {
     return errorResponse(res, "Student not found", "NOT_FOUND", 404);
   }
 
-  const now = new Date();
-  const month = parseInt(req.query.month) || now.getMonth() + 1;
-  const year = parseInt(req.query.year) || now.getFullYear();
-
-  const startDate = new Date(year, month - 1, 1);
-  const endDate = new Date(year, month, 0, 23, 59, 59);
-
+  // Fetch ALL attendance records for the student's batch, sorted newest first
   const sessions = await Attendance.find({
     batchId: student.batchId,
-    date: { $gte: startDate, $lte: endDate },
-  }).sort("date");
+  })
+    .populate({
+      path: "batchId",
+      select: "name",
+      populate: {
+        path: "facultyIds",
+        select: "name",
+      }
+    })
+    .sort({ date: -1 });
 
   const calendar = sessions.map((session) => {
     const record = session.records.find((r) => r.studentId.toString() === studentId.toString());
+    const batch = session.batchId;
+    // Get the first active faculty; if none, fall back to any faculty name
+    let facultyName = "N/A";
+    if (batch?.facultyIds?.length > 0) {
+      const activeFaculty = batch.facultyIds.find(f => f.name);
+      facultyName = activeFaculty?.name || batch.facultyIds[0]?.name || "N/A";
+    }
     return {
       date: session.date,
       status: record ? record.status : "No Class",
+      topic: record?.topic || session.topic || null,
+      notes: record?.topic || session.topic || null,
+      batchName: batch?.name || "N/A",
+      facultyName,
     };
   });
 
@@ -163,7 +175,7 @@ const getStudentAttendance = asyncHandler(async (req, res) => {
   const present = calendar.filter((c) => c.status === "Present" || c.status === "Late").length;
   const absent = calendar.filter((c) => c.status === "Absent").length;
   const late = calendar.filter((c) => c.status === "Late").length;
-  const percentage = total > 0 ? (present / total * 100).toFixed(1) : 0;
+  const percentage = total > 0 ? ((present + late) / total * 100).toFixed(1) : 0;
 
   return successResponse(res, "Attendance fetched successfully", {
     calendar,

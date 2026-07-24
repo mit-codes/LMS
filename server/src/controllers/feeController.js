@@ -35,12 +35,26 @@ const getStudentFees = asyncHandler(async (req, res) => {
 
 const getPendingFees = asyncHandler(async (req, res) => {
   // TODO: scope by branchId when multi-branch is implemented
-  const { page = 1, limit = 20 } = req.query;
+  const { page = 1, limit = 20, search } = req.query;
   const pageNum = parseInt(page);
   const limitNum = parseInt(limit);
   const skip = (pageNum - 1) * limitNum;
 
   const filter = { status: "Pending" };
+  
+  // Search filter - search by student name, studentId, mobile
+  if (search) {
+    const students = await Student.find({
+      $or: [
+        { name: { $regex: search, $options: "i" } },
+        { studentId: { $regex: search, $options: "i" } },
+        { mobile: { $regex: search, $options: "i" } },
+      ],
+    }).select("_id");
+    
+    filter.studentId = { $in: students.map(s => s._id) };
+  }
+
   const total = await Installment.countDocuments(filter);
 
   const installments = await Installment.find(filter)
@@ -49,7 +63,7 @@ const getPendingFees = asyncHandler(async (req, res) => {
       select: "name studentId mobile batchId",
       populate: { path: "batchId", select: "name" },
     })
-    .sort({ dueDate: 1 })
+    .sort({ installmentNumber: 1 })
     .skip(skip)
     .limit(limitNum);
 
@@ -58,12 +72,26 @@ const getPendingFees = asyncHandler(async (req, res) => {
 
 const getOverdueFees = asyncHandler(async (req, res) => {
   // TODO: scope by branchId when multi-branch is implemented
-  const { page = 1, limit = 20 } = req.query;
+  const { page = 1, limit = 20, search } = req.query;
   const pageNum = parseInt(page);
   const limitNum = parseInt(limit);
   const skip = (pageNum - 1) * limitNum;
 
   const filter = { status: "Overdue" };
+  
+  // Search filter - search by student name, studentId, mobile
+  if (search) {
+    const students = await Student.find({
+      $or: [
+        { name: { $regex: search, $options: "i" } },
+        { studentId: { $regex: search, $options: "i" } },
+        { mobile: { $regex: search, $options: "i" } },
+      ],
+    }).select("_id");
+    
+    filter.studentId = { $in: students.map(s => s._id) };
+  }
+
   const total = await Installment.countDocuments(filter);
 
   const installments = await Installment.find(filter)
@@ -81,6 +109,9 @@ const getOverdueFees = asyncHandler(async (req, res) => {
     const daysOverdue = Math.floor((now - inst.dueDate) / (1000 * 60 * 60 * 24));
     return { ...inst.toObject(), daysOverdue };
   });
+
+  // Sort by daysOverdue descending
+  installmentsWithOverdue.sort((a, b) => b.daysOverdue - a.daysOverdue);
 
   return listResponse(res, "Overdue fees fetched successfully", installmentsWithOverdue, total, pageNum, limitNum);
 });
@@ -161,6 +192,37 @@ const recordPayment = asyncHandler(async (req, res) => {
       notes,
       recordedBy: req.user.name,
     }], { session });
+
+    // Overpayment / underpayment adjustment
+    const installmentAmount = installment.amount;
+    const paidAmount = amount;
+    const difference = paidAmount - installmentAmount;
+
+    if (difference > 0) {
+      // Overpayment: apply excess to next pending installment (lowest installmentNumber > current)
+      const nextInstallment = await Installment.findOne({
+        studentId,
+        status: "Pending",
+        installmentNumber: { $gt: installment.installmentNumber },
+      }).sort({ installmentNumber: 1 }).session(session);
+
+      if (nextInstallment) {
+        nextInstallment.amount = Math.max(0, nextInstallment.amount - difference);
+        await nextInstallment.save({ session });
+      }
+    } else if (difference < 0) {
+      // Underpayment: add shortfall to next pending installment
+      const nextInstallment = await Installment.findOne({
+        studentId,
+        status: "Pending",
+        installmentNumber: { $gt: installment.installmentNumber },
+      }).sort({ installmentNumber: 1 }).session(session);
+
+      if (nextInstallment) {
+        nextInstallment.amount = nextInstallment.amount + Math.abs(difference);
+        await nextInstallment.save({ session });
+      }
+    }
 
     await Installment.findByIdAndUpdate(installmentId, { status: "Paid", paidAt: new Date() }, { session });
 

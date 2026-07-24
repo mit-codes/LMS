@@ -245,11 +245,11 @@ export default function CoursesBatches() {
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={() => { setEditingCourse(null); setNewCourse({ name: '', category: 'TECHNOLOGY', durationValue: '3', durationUnit: 'months', totalFee: '', concepts: [] }); setShowCourseModal(true); }}>
             <Plus className="w-4 h-4 mr-2" />
-            + Create Course
+            Create Course
           </Button>
           <Button onClick={() => setShowBatchModal(true)}>
             <Plus className="w-4 h-4 mr-2" />
-            + Add Batch
+            Add Batch
           </Button>
         </div>
       </div>

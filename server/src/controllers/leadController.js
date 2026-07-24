@@ -27,6 +27,8 @@ const getAllLeads = asyncHandler(async (req, res) => {
     filter.$or = [
       { name: { $regex: search, $options: "i" } },
       { mobile: { $regex: search, $options: "i" } },
+      { email: { $regex: search, $options: "i" } },
+      { whatsapp: { $regex: search, $options: "i" } },
     ];
   }
 
@@ -409,6 +411,8 @@ const exportLeads = asyncHandler(async (req, res) => {
     filter.$or = [
       { name: { $regex: search, $options: "i" } },
       { mobile: { $regex: search, $options: "i" } },
+      { email: { $regex: search, $options: "i" } },
+      { whatsapp: { $regex: search, $options: "i" } },
     ];
   }
 

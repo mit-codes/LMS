@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { IndianRupee, ChevronLeft, ChevronRight, AlertTriangle, Clock, X } from 'lucide-react';
+import { IndianRupee, ChevronLeft, ChevronRight, AlertTriangle, Clock, X, Search, XCircle, Filter, Calendar } from 'lucide-react';
 import { motion } from 'framer-motion';
-import api from '@/lib/api';
+import api, { getErrorMessage } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,17 +23,22 @@ export default function FeeManagement() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedInstallment, setSelectedInstallment] = useState(null);
   const [paymentData, setPaymentData] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
+  
+  // Search state
+  const [searchInput, setSearchInput] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  
   const queryClient = useQueryClient();
 
   const { data: pendingData, isLoading: pendingLoading } = useQuery({
-    queryKey: ['pending-fees', page],
-    queryFn: () => api.get(`/fees/pending?page=${page}&limit=10`).then(r => r),
+    queryKey: ['pending-fees', page, appliedSearch],
+    queryFn: () => api.get(`/fees/pending?page=${page}&limit=10&search=${appliedSearch}`).then(r => r),
     enabled: activeTab === 'pending',
   });
 
   const { data: overdueData, isLoading: overdueLoading } = useQuery({
-    queryKey: ['overdue-fees', page],
-    queryFn: () => api.get(`/fees/overdue?page=${page}&limit=10`).then(r => r),
+    queryKey: ['overdue-fees', page, appliedSearch],
+    queryFn: () => api.get(`/fees/overdue?page=${page}&limit=10&search=${appliedSearch}`).then(r => r),
     enabled: activeTab === 'overdue',
   });
 
@@ -53,12 +58,41 @@ export default function FeeManagement() {
       setSelectedInstallment(null);
       setPaymentData({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
     },
-    onError: (err) => toast.error(err.message || 'Failed to record payment'),
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const installments = activeTab === 'pending' ? (pendingData?.data || []) : (overdueData?.data || []);
   const pagination = activeTab === 'pending' ? (pendingData?.pagination || {}) : (overdueData?.pagination || {});
   const isLoading = activeTab === 'pending' ? pendingLoading : overdueLoading;
+
+  // Group installments by installment number, deduplicate students on search
+  const groupedInstallments = (() => {
+    if (appliedSearch) {
+      // When searching: deduplicate students, show only under latest installment
+      const studentLatest = {};
+      installments.forEach(inst => {
+        const sid = inst.studentId?._id;
+        if (!sid) return;
+        if (!studentLatest[sid] || inst.installmentNumber > studentLatest[sid].installmentNumber) {
+          studentLatest[sid] = inst;
+        }
+      });
+      const unique = Object.values(studentLatest);
+      return unique.reduce((acc, inst) => {
+        const key = inst.installmentNumber;
+        if (!acc[key]) acc[key] = [];
+        acc[key].push(inst);
+        return acc;
+      }, {});
+    }
+    // No search: group all by installment number
+    return installments.reduce((acc, inst) => {
+      const key = inst.installmentNumber;
+      if (!acc[key]) acc[key] = [];
+      acc[key].push(inst);
+      return acc;
+    }, {});
+  })();
 
   useEffect(() => {
     if (showPaymentModal) {
@@ -70,10 +104,10 @@ export default function FeeManagement() {
   }, [showPaymentModal]);
 
   const openPaymentModal = (inst) => {
-    setSelectedInstallment(inst);
-    setPaymentData(prev => ({ ...prev, amount: inst.amount || '' }));
-    setShowPaymentModal(true);
-  };
+      setSelectedInstallment(inst);
+      setPaymentData(prev => ({ ...prev, amount: inst.amount.toString() }));
+      setShowPaymentModal(true);
+    };
 
   const handleRecordPayment = (e) => {
     e.preventDefault();
@@ -150,63 +184,95 @@ export default function FeeManagement() {
         </button>
       </div>
 
-      <Card>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border bg-surface/50">
-                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Student</th>
-                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Installment</th>
-                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Amount</th>
-                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Due Date</th>
-                {activeTab === 'overdue' && <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Overdue</th>}
-                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
-                <th className="text-right p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center">
-                    <SkeletonTable rows={3} cols={activeTab === 'overdue' ? 7 : 6} />
-                  </td>
-                </tr>
-              ) : installments.length === 0 ? (
-                <tr>
-                  <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center text-muted-foreground">
-                    No {activeTab} installments found
-                  </td>
-                </tr>
-              ) : (
-                installments.map((inst) => (
-                  <tr key={inst._id} className="border-b border-border hover:bg-surface/50">
-                    <td className="p-4">
-                      <p className="font-medium text-sm">{inst.studentId?.name || 'N/A'}</p>
-                      <p className="text-xs text-muted-foreground">{inst.studentId?.studentId || 'N/A'}</p>
-                    </td>
-                    <td className="p-4 text-sm">Installment #{inst.installmentNumber}</td>
-                    <td className="p-4 text-sm font-semibold">{formatCurrency(inst.amount)}</td>
-                    <td className="p-4 text-sm">{new Date(inst.dueDate).toLocaleDateString()}</td>
-                    {activeTab === 'overdue' && (
-                      <td className="p-4 text-sm text-red-600 font-medium">
-                        {inst.daysOverdue ? `${inst.daysOverdue} days` : 'Overdue'}
-                      </td>
-                    )}
-                    <td className="p-4">
-                      <Badge variant={activeTab === 'overdue' ? 'destructive' : 'warning'}>{inst.status}</Badge>
-                    </td>
-                    <td className="p-4 text-right">
-                      <Button size="sm" onClick={() => openPaymentModal(inst)}>
-                        <IndianRupee className="w-4 h-4 mr-1" />
-                        Record Payment
-                      </Button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+            {/* Search Bar */}
+            <div className="flex items-center gap-3 mb-4 p-4 bg-surface/50 rounded-xl border border-border/50">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
+                <Input
+                  type="text"
+                  placeholder="Search by student name, ID, mobile..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="h-9 pl-10"
+                />
+              </div>
+              <Button variant="default" size="sm" onClick={() => { setAppliedSearch(searchInput); setPage(1); }}>
+                <Filter className="w-4 h-4 mr-1" /> Search
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => { setSearchInput(''); setAppliedSearch(''); setPage(1); }}>
+                <XCircle className="w-4 h-4 mr-1" /> Clear
+              </Button>
+            </div>
+
+            <Card>
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead>
+                          <tr className="border-b border-border bg-surface/50">
+                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Student</th>
+                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Installment</th>
+                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Amount</th>
+                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Due Date</th>
+                            {activeTab === 'overdue' && <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Overdue</th>}
+                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
+                            <th className="text-right p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {isLoading ? (
+                            <tr>
+                              <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center">
+                                <SkeletonTable rows={3} cols={activeTab === 'overdue' ? 7 : 6} />
+                              </td>
+                            </tr>
+                          ) : installments.length === 0 ? (
+                            <tr>
+                              <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center text-muted-foreground">
+                                No {activeTab} installments found
+                              </td>
+                            </tr>
+                          ) : (
+                            Object.entries(groupedInstallments)
+                                                          .sort(([a], [b]) => parseInt(a) - parseInt(b))
+                                                          .flatMap(([instNum, insts]) => [
+                                                            <tr key={`header-${instNum}`}>
+                                                              <td colSpan={activeTab === 'overdue' ? 7 : 6} className="px-4 pt-4 pb-2">
+                                                                <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+                                                                  <Calendar className="w-4 h-4" />
+                                                                  Installment #{instNum}
+                                                                </h3>
+                                                              </td>
+                                                            </tr>,
+                                                            ...insts.map((inst) => (
+                                  <tr key={inst._id} className="border-b border-border hover:bg-surface/50">
+                                    <td className="p-4">
+                                      <p className="font-medium text-sm">{inst.studentId?.name || 'N/A'}</p>
+                                      <p className="text-xs text-muted-foreground">{inst.studentId?.studentId || 'N/A'}</p>
+                                    </td>
+                                    <td className="p-4 text-sm">#{inst.installmentNumber}</td>
+                                    <td className="p-4 text-sm font-semibold">{formatCurrency(inst.amount)}</td>
+                                    <td className="p-4 text-sm">{new Date(inst.dueDate).toLocaleDateString()}</td>
+                                    {activeTab === 'overdue' && (
+                                      <td className="p-4 text-sm text-red-600 font-medium">
+                                        {inst.daysOverdue ? `${inst.daysOverdue} days` : 'Overdue'}
+                                      </td>
+                                    )}
+                                    <td className="p-4">
+                                      <Badge variant={activeTab === 'overdue' ? 'destructive' : 'warning'}>{inst.status}</Badge>
+                                    </td>
+                                    <td className="p-4 text-right">
+                                      <Button size="sm" onClick={() => openPaymentModal(inst)}>
+                                        <IndianRupee className="w-4 h-4 mr-1" />
+                                        Record Payment
+                                      </Button>
+                                    </td>
+                                  </tr>
+                                ))
+                              ])
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
         {pagination.pages > 1 && (
           <div className="flex items-center justify-between p-4 border-t border-border">
             <p className="text-sm text-muted-foreground">
@@ -225,56 +291,62 @@ export default function FeeManagement() {
       </Card>
 
       {/* Record Payment Modal */}
-      {showPaymentModal && selectedInstallment && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in" onClick={() => setShowPaymentModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border">
-              <h2 className="text-lg font-bold">Record Payment</h2>
-              <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
-              <div className="p-4 rounded-xl bg-surface">
-                <p className="text-sm font-medium">{selectedInstallment.studentId?.name || 'Student'}</p>
-                <p className="text-xs text-muted-foreground">Installment #{selectedInstallment.installmentNumber} • Due: {new Date(selectedInstallment.dueDate).toLocaleDateString()}</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Amount (₹) *</label>
-                <Input type="number" value={paymentData.amount} onChange={e => setPaymentData(p => ({ ...p, amount: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Payment Date *</label>
-                <Input type="date" value={paymentData.paymentDate} onChange={e => setPaymentData(p => ({ ...p, paymentDate: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Payment Mode *</label>
-                <Select value={paymentData.paymentMode} onChange={e => setPaymentData(p => ({ ...p, paymentMode: e.target.value }))}>
-                  <option value="Cash">Cash</option>
-                  <option value="Card">Card</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Cheque">Cheque</option>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Reference No.</label>
-                <Input value={paymentData.referenceNo} onChange={e => setPaymentData(p => ({ ...p, referenceNo: e.target.value }))} placeholder="Transaction / UTR ref" />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Notes</label>
-                <Textarea value={paymentData.notes} onChange={e => setPaymentData(p => ({ ...p, notes: e.target.value }))}
-                  rows={2} placeholder="Optional notes" />
-              </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
-                <Button type="submit" disabled={recordPaymentMutation.isPending}>
-                  {recordPaymentMutation.isPending ? 'Recording...' : 'Confirm Payment'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
-      )}
+            {showPaymentModal && selectedInstallment && createPortal(
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in" onClick={() => setShowPaymentModal(false)}>
+                <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center justify-between p-6 border-b border-border">
+                    <h2 className="text-lg font-bold">Record Payment</h2>
+                    <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
+                  </div>
+                  <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
+                    <div className="p-4 rounded-xl bg-surface">
+                      <p className="text-sm font-medium">{selectedInstallment.studentId?.name || 'Student'}</p>
+                      <p className="text-xs text-muted-foreground">Installment #{selectedInstallment.installmentNumber} • Due: {new Date(selectedInstallment.dueDate).toLocaleDateString()} • Expected: {formatCurrency(selectedInstallment.amount)}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Amount (₹) *</label>
+                      <Input type="number" value={paymentData.amount} onChange={e => setPaymentData(p => ({ ...p, amount: e.target.value }))} required />
+                      {paymentData.amount && Number(paymentData.amount) > Number(selectedInstallment.amount) && (
+                        <p className="text-xs text-green-600 mt-1">Overpayment will reduce next installment</p>
+                      )}
+                      {paymentData.amount && Number(paymentData.amount) < Number(selectedInstallment.amount) && (
+                        <p className="text-xs text-amber-600 mt-1">Underpayment will be added to next installment</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Payment Date *</label>
+                      <Input type="date" value={paymentData.paymentDate} onChange={e => setPaymentData(p => ({ ...p, paymentDate: e.target.value }))} required />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Payment Mode *</label>
+                      <Select value={paymentData.paymentMode} onChange={e => setPaymentData(p => ({ ...p, paymentMode: e.target.value }))}>
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Cheque">Cheque</option>
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Reference No.</label>
+                      <Input value={paymentData.referenceNo} onChange={e => setPaymentData(p => ({ ...p, referenceNo: e.target.value }))} placeholder="Transaction / UTR ref" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Notes</label>
+                      <Textarea value={paymentData.notes} onChange={e => setPaymentData(p => ({ ...p, notes: e.target.value }))}
+                        rows={2} placeholder="Optional notes" />
+                    </div>
+                    <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                      <Button type="button" variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
+                      <Button type="submit" disabled={recordPaymentMutation.isPending}>
+                        {recordPaymentMutation.isPending ? 'Recording...' : 'Confirm Payment'}
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              </div>,
+              document.body
+            )}
     </motion.div>
   );
 }

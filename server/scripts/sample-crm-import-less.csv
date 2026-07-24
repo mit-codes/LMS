@@ -1,0 +1,5 @@
+name,mobile,whatsapp,email,gender,education,city,courseInterested,source,assignedCounselor,notes,status
+Priya Mehta,9876543201,9876543201,priya.mehta@email.com,Female,B.Tech,Pune,Full Stack Web Development,WhatsApp,Rajesh,Interested in full stack course,New
+Rahul Verma,9876543202,,rahul.v@gmail.com,Male,MCA,Mumbai,Data Science & Machine Learning,Facebook,Priya,Asked about placement support,New
+Sneha Patil,9876543203,9876543203,sneha.p@outlook.com,Female,BCA,Pune,Python Programming,Walk-In,Amit,Walked in for inquiry,Contacted
+Amit Sharma,9876543204,,amit.sharma@email.com,Male,B.Tech,Bangalore,Cloud Computing (AWS),Google Ads,Sneha,Came through Google ad campaign,Follow-up Pending
