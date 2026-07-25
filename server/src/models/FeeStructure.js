@@ -18,7 +18,7 @@ const feeStructureSchema = new mongoose.Schema(
 );
 
 feeStructureSchema.pre("save", function (next) {
-  this.amountPending = this.netPayable - this.amountPaid;
+  this.amountPending = this.netPayable - this.amountPaid - (this.discount || 0);
   next();
 });
 

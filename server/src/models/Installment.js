@@ -9,6 +9,7 @@ const installmentSchema = new mongoose.Schema(
     dueDate: { type: Date, required: true },
     status: { type: String, enum: ["Pending", "Paid", "Overdue", "Waived"], default: "Pending" },
     paidAt: { type: Date },
+    paidAmount: { type: Number },
   },
   { timestamps: true }
 );

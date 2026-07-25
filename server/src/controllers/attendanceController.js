@@ -152,26 +152,27 @@ const getStudentAttendance = asyncHandler(async (req, res) => {
     })
     .sort({ date: -1 });
 
-  const calendar = sessions.map((session) => {
+  const calendar = sessions.reduce((acc, session) => {
     const record = session.records.find((r) => r.studentId.toString() === studentId.toString());
+    if (!record) return acc; // Skip sessions where no attendance was taken for this student
     const batch = session.batchId;
-    // Get the first active faculty; if none, fall back to any faculty name
     let facultyName = "N/A";
     if (batch?.facultyIds?.length > 0) {
       const activeFaculty = batch.facultyIds.find(f => f.name);
       facultyName = activeFaculty?.name || batch.facultyIds[0]?.name || "N/A";
     }
-    return {
+    acc.push({
       date: session.date,
-      status: record ? record.status : "No Class",
+      status: record.status,
       topic: record?.topic || session.topic || null,
       notes: record?.topic || session.topic || null,
       batchName: batch?.name || "N/A",
       facultyName,
-    };
-  });
+    });
+    return acc;
+  }, []);
 
-  const total = sessions.length;
+  const total = calendar.length;
   const present = calendar.filter((c) => c.status === "Present" || c.status === "Late").length;
   const absent = calendar.filter((c) => c.status === "Absent").length;
   const late = calendar.filter((c) => c.status === "Late").length;

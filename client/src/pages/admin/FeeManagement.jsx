@@ -23,6 +23,8 @@ export default function FeeManagement() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedInstallment, setSelectedInstallment] = useState(null);
   const [paymentData, setPaymentData] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
+  const [waiveType, setWaiveType] = useState('none'); // 'none' | 'full' | 'partly'
+  const [waiveAmountInput, setWaiveAmountInput] = useState('');
   
   // Search state
   const [searchInput, setSearchInput] = useState('');
@@ -53,10 +55,23 @@ export default function FeeManagement() {
       queryClient.invalidateQueries({ queryKey: ['pending-fees'] });
       queryClient.invalidateQueries({ queryKey: ['overdue-fees'] });
       queryClient.invalidateQueries({ queryKey: ['revenue-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['student-fees'] });
       toast.success('Payment recorded successfully');
       setShowPaymentModal(false);
       setSelectedInstallment(null);
       setPaymentData({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const waiveMutation = useMutation({
+    mutationFn: (installmentId) => api.patch(`/fees/installment/${installmentId}/waive`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pending-fees'] });
+      queryClient.invalidateQueries({ queryKey: ['overdue-fees'] });
+      queryClient.invalidateQueries({ queryKey: ['revenue-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['student-fees'] });
+      toast.success('Installment waived successfully');
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -73,7 +88,7 @@ export default function FeeManagement() {
       installments.forEach(inst => {
         const sid = inst.studentId?._id;
         if (!sid) return;
-        if (!studentLatest[sid] || inst.installmentNumber > studentLatest[sid].installmentNumber) {
+        if (!studentLatest[sid] || inst.installmentNumber < studentLatest[sid].installmentNumber) {
           studentLatest[sid] = inst;
         }
       });
@@ -106,12 +121,48 @@ export default function FeeManagement() {
   const openPaymentModal = (inst) => {
       setSelectedInstallment(inst);
       setPaymentData(prev => ({ ...prev, amount: inst.amount.toString() }));
+      setWaiveType('none');
+      setWaiveAmountInput('');
       setShowPaymentModal(true);
     };
 
   const handleRecordPayment = (e) => {
     e.preventDefault();
-    if (!selectedInstallment || !paymentData.amount || !paymentData.paymentDate || !paymentData.paymentMode) {
+    if (!selectedInstallment) return;
+
+    // Full waive
+    if (waiveType === 'full') {
+      waiveMutation.mutate(selectedInstallment._id);
+      return;
+    }
+
+    // Partly waive — waive the specified amount, then record payment for the rest
+    if (waiveType === 'partly') {
+      const wAmt = parseFloat(waiveAmountInput);
+      if (!wAmt || wAmt <= 0 || wAmt >= selectedInstallment.amount) {
+        toast.error('Enter a valid waive amount less than installment amount');
+        return;
+      }
+      waiveMutation.mutate(selectedInstallment._id, {
+        onSuccess: () => {
+          // After waive, record payment for remaining
+          const remaining = selectedInstallment.amount - wAmt;
+          recordPaymentMutation.mutate({
+            studentId: selectedInstallment.studentId?._id,
+            installmentId: selectedInstallment._id,
+            amount: remaining,
+            paymentDate: paymentData.paymentDate,
+            paymentMode: paymentData.paymentMode,
+            referenceNo: paymentData.referenceNo || undefined,
+            notes: paymentData.notes || undefined,
+          });
+        }
+      });
+      return;
+    }
+
+    // Normal payment
+    if (!paymentData.amount || !paymentData.paymentDate || !paymentData.paymentMode) {
       toast.error('Please fill in all required fields');
       return;
     }
@@ -295,7 +346,7 @@ export default function FeeManagement() {
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in" onClick={() => setShowPaymentModal(false)}>
                 <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
                   <div className="flex items-center justify-between p-6 border-b border-border">
-                    <h2 className="text-lg font-bold">Record Payment</h2>
+                    <h2 className="text-lg font-bold">{waiveType === 'full' ? 'Waive Installment' : 'Record Payment'}</h2>
                     <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
                   </div>
                   <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
@@ -303,43 +354,75 @@ export default function FeeManagement() {
                       <p className="text-sm font-medium">{selectedInstallment.studentId?.name || 'Student'}</p>
                       <p className="text-xs text-muted-foreground">Installment #{selectedInstallment.installmentNumber} • Due: {new Date(selectedInstallment.dueDate).toLocaleDateString()} • Expected: {formatCurrency(selectedInstallment.amount)}</p>
                     </div>
-                    <div>
-                      <label className="text-sm font-medium">Amount (₹) *</label>
-                      <Input type="number" value={paymentData.amount} onChange={e => setPaymentData(p => ({ ...p, amount: e.target.value }))} required />
-                      {paymentData.amount && Number(paymentData.amount) > Number(selectedInstallment.amount) && (
-                        <p className="text-xs text-green-600 mt-1">Overpayment will reduce next installment</p>
+
+                    {/* Waive checkboxes */}
+                    <div className="space-y-2 p-3 rounded-xl border border-border bg-surface/50">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" checked={waiveType === 'full'} onChange={() => setWaiveType(waiveType === 'full' ? 'none' : 'full')} className="rounded" />
+                        <span className="text-sm font-medium">Waive this full installment</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="waivePartly" checked={waiveType === 'partly'} onChange={() => setWaiveType(waiveType === 'partly' ? 'none' : 'partly')} className="rounded" />
+                        <span className="text-sm font-medium">Waive partly</span>
+                      </label>
+                      {waiveType === 'partly' && (
+                        <div className="ml-6 mt-1">
+                          <label className="text-xs text-muted-foreground">Waive amount (₹)</label>
+                          <Input type="number" value={waiveAmountInput} onChange={e => setWaiveAmountInput(e.target.value)} placeholder="Enter waive amount" className="mt-1" />
+                          {waiveAmountInput && parseFloat(waiveAmountInput) > 0 && parseFloat(waiveAmountInput) < selectedInstallment.amount && (
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Payable: <span className="font-semibold text-foreground">{formatCurrency(selectedInstallment.amount - parseFloat(waiveAmountInput))}</span>
+                            </p>
+                          )}
+                        </div>
                       )}
-                      {paymentData.amount && Number(paymentData.amount) < Number(selectedInstallment.amount) && (
-                        <p className="text-xs text-amber-600 mt-1">Underpayment will be added to next installment</p>
-                      )}
                     </div>
-                    <div>
-                      <label className="text-sm font-medium">Payment Date *</label>
-                      <Input type="date" value={paymentData.paymentDate} onChange={e => setPaymentData(p => ({ ...p, paymentDate: e.target.value }))} required />
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium">Payment Mode *</label>
-                      <Select value={paymentData.paymentMode} onChange={e => setPaymentData(p => ({ ...p, paymentMode: e.target.value }))}>
-                        <option value="Cash">Cash</option>
-                        <option value="Card">Card</option>
-                        <option value="UPI">UPI</option>
-                        <option value="Bank Transfer">Bank Transfer</option>
-                        <option value="Cheque">Cheque</option>
-                      </Select>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium">Reference No.</label>
-                      <Input value={paymentData.referenceNo} onChange={e => setPaymentData(p => ({ ...p, referenceNo: e.target.value }))} placeholder="Transaction / UTR ref" />
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium">Notes</label>
-                      <Textarea value={paymentData.notes} onChange={e => setPaymentData(p => ({ ...p, notes: e.target.value }))}
-                        rows={2} placeholder="Optional notes" />
-                    </div>
+
+                    {/* Payment fields — hidden when full waive */}
+                    {waiveType !== 'full' && (
+                      <>
+                        <div>
+                          <label className="text-sm font-medium">Amount (₹) *</label>
+                          <Input type="number" value={waiveType === 'partly' ? (selectedInstallment.amount - parseFloat(waiveAmountInput || 0)).toString() : paymentData.amount} onChange={e => setPaymentData(p => ({ ...p, amount: e.target.value }))} disabled={waiveType === 'partly'} required={waiveType !== 'full'} />
+                          {waiveType !== 'partly' && paymentData.amount && Number(paymentData.amount) > Number(selectedInstallment.amount) && (
+                            <p className="text-xs text-green-600 mt-1">Overpayment will reduce next installment</p>
+                          )}
+                          {waiveType !== 'partly' && paymentData.amount && Number(paymentData.amount) < Number(selectedInstallment.amount) && (
+                            <p className="text-xs text-amber-600 mt-1">Underpayment will be added to next installment</p>
+                          )}
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Payment Date *</label>
+                          <Input type="date" value={paymentData.paymentDate} onChange={e => setPaymentData(p => ({ ...p, paymentDate: e.target.value }))} required />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Payment Mode *</label>
+                          <Select value={paymentData.paymentMode} onChange={e => setPaymentData(p => ({ ...p, paymentMode: e.target.value }))}>
+                            <option value="Cash">Cash</option>
+                            <option value="Card">Card</option>
+                            <option value="UPI">UPI</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cheque">Cheque</option>
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Reference No.</label>
+                          <Input value={paymentData.referenceNo} onChange={e => setPaymentData(p => ({ ...p, referenceNo: e.target.value }))} placeholder="Transaction / UTR ref" />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Notes</label>
+                          <Textarea value={paymentData.notes} onChange={e => setPaymentData(p => ({ ...p, notes: e.target.value }))}
+                            rows={2} placeholder="Optional notes" />
+                        </div>
+                      </>
+                    )}
+
                     <div className="flex justify-end gap-3 pt-4 border-t border-border">
                       <Button type="button" variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
-                      <Button type="submit" disabled={recordPaymentMutation.isPending}>
-                        {recordPaymentMutation.isPending ? 'Recording...' : 'Confirm Payment'}
+                      <Button type="submit" disabled={recordPaymentMutation.isPending || waiveMutation.isPending} variant={waiveType === 'full' ? 'destructive' : 'default'}>
+                        {waiveType === 'full'
+                          ? (waiveMutation.isPending ? 'Waiving...' : 'Waive Installment')
+                          : (recordPaymentMutation.isPending ? 'Recording...' : 'Confirm Payment')}
                       </Button>
                     </div>
                   </form>

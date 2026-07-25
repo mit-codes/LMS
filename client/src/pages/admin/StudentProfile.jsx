@@ -420,7 +420,7 @@ export default function StudentProfile() {
         {activeTab === 'fees' && (
           <TabsContent>
             {feeStructure && (
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+              <div className={`grid grid-cols-1 gap-4 mb-6 ${feeStructure.discount > 0 ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
                 <Card>
                   <CardContent className="p-5">
                     <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
@@ -453,6 +453,16 @@ export default function StudentProfile() {
                     <p className="text-xl font-bold text-yellow-600">{formatCurrency(feeStructure.amountPending)}</p>
                   </CardContent>
                 </Card>
+                {(feeStructure.discount > 0) && (
+                  <Card>
+                    <CardContent className="p-5">
+                      <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                        <CheckCircle className="w-4 h-4 text-blue-600" /> Discount
+                      </p>
+                      <p className="text-xl font-bold text-blue-600">{formatCurrency(feeStructure.discount)}</p>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             )}
             {student.installments?.length > 0 ? (
@@ -463,15 +473,19 @@ export default function StudentProfile() {
                 <CardContent>
                   <div className="space-y-3">
                     {student.installments.map((inst) => (
-                      <div key={inst._id} className="flex items-center justify-between p-3 rounded-lg border border-border">
+                      <div key={inst._id} className={`flex items-center justify-between p-3 rounded-lg border border-border ${inst.status === 'Waived' ? 'bg-green-50/40 opacity-70' : ''}`}>
                         <div>
                           <p className="text-sm font-medium">Installment #{inst.installmentNumber}</p>
                           <p className="text-xs text-muted-foreground">Due: {new Date(inst.dueDate).toLocaleDateString()}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-sm font-semibold">{formatCurrency(inst.amount)}</p>
-                          <Badge variant={inst.status === 'Paid' ? 'success' : inst.status === 'Overdue' ? 'destructive' : 'warning'}>
-                            {inst.status}
+                          {inst.status === 'Waived' ? (
+                            <p className="text-sm font-semibold line-through text-muted-foreground">{formatCurrency(inst.amount)}</p>
+                          ) : (
+                            <p className="text-sm font-semibold">{formatCurrency(inst.status === 'Paid' ? (inst.paidAmount || inst.amount) : inst.amount)}</p>
+                          )}
+                          <Badge variant={inst.status === 'Paid' ? 'success' : inst.status === 'Overdue' ? 'destructive' : inst.status === 'Waived' ? 'secondary' : 'warning'}>
+                            {inst.status === 'Waived' ? 'Discount' : inst.status}
                           </Badge>
                         </div>
                       </div>

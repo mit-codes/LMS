@@ -5,6 +5,7 @@ import {
   getPendingFees,
   getOverdueFees,
   recordPayment,
+  waiveInstallment,
   downloadReceipt,
   getRevenueStats,
   getRevenueDetailed,
@@ -29,6 +30,7 @@ router.get("/payment/:id/receipt", downloadReceipt);
 router.get("/pending", allowOnly("admin"), getPendingFees);
 router.get("/overdue", allowOnly("admin"), getOverdueFees);
 router.post("/payment", allowOnly("admin"), validate(paymentSchema), recordPayment);
+router.patch("/installment/:id/waive", allowOnly("admin"), waiveInstallment);
 router.get("/revenue", allowOnly("admin"), getRevenueStats);
 router.get("/revenue/detailed", allowOnly("admin"), getRevenueDetailed);
 

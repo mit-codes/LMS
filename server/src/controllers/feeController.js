@@ -40,7 +40,9 @@ const getPendingFees = asyncHandler(async (req, res) => {
   const limitNum = parseInt(limit);
   const skip = (pageNum - 1) * limitNum;
 
-  const filter = { status: "Pending" };
+  const filter = search
+    ? { status: { $in: ["Pending", "Overdue"] } }
+    : { status: "Pending" };
   
   // Search filter - search by student name, studentId, mobile
   if (search) {
@@ -77,7 +79,9 @@ const getOverdueFees = asyncHandler(async (req, res) => {
   const limitNum = parseInt(limit);
   const skip = (pageNum - 1) * limitNum;
 
-  const filter = { status: "Overdue" };
+  const filter = search
+    ? { status: { $in: ["Pending", "Overdue"] } }
+    : { status: "Overdue" };
   
   // Search filter - search by student name, studentId, mobile
   if (search) {
@@ -224,7 +228,7 @@ const recordPayment = asyncHandler(async (req, res) => {
       }
     }
 
-    await Installment.findByIdAndUpdate(installmentId, { status: "Paid", paidAt: new Date() }, { session });
+    await Installment.findByIdAndUpdate(installmentId, { status: "Paid", paidAt: new Date(), paidAmount: amount }, { session });
 
     await FeeStructure.findByIdAndUpdate(installment.feeStructureId, {
       $inc: { amountPaid: amount, amountPending: -amount },
@@ -481,11 +485,61 @@ const getRevenueDetailed = asyncHandler(async (req, res) => {
   return successResponse(res, "Detailed revenue data fetched", { payments });
 });
 
+const waiveInstallment = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { waiveAmount } = req.body;
+
+  const installment = await Installment.findById(id);
+  if (!installment) {
+    return errorResponse(res, "Installment not found", "NOT_FOUND", 404);
+  }
+
+  if (installment.status === "Paid") {
+    return errorResponse(res, "Cannot waive a paid installment", "VALIDATION_ERROR", 400);
+  }
+
+  if (installment.status === "Waived") {
+    return errorResponse(res, "Installment is already waived", "VALIDATION_ERROR", 400);
+  }
+
+  const isFullWaive = !waiveAmount || waiveAmount >= installment.amount;
+  const waiveAmt = isFullWaive ? installment.amount : waiveAmount;
+
+  if (waiveAmt <= 0 || waiveAmt > installment.amount) {
+    return errorResponse(res, "Invalid waive amount", "VALIDATION_ERROR", 400);
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    if (isFullWaive) {
+      await Installment.findByIdAndUpdate(id, { status: "Waived" }, { session });
+    } else {
+      await Installment.findByIdAndUpdate(id, { amount: installment.amount - waiveAmt }, { session });
+    }
+
+    await FeeStructure.findByIdAndUpdate(installment.feeStructureId, {
+      $inc: { amountPending: -waiveAmt, discount: waiveAmt },
+    }, { session });
+
+    await session.commitTransaction();
+    session.endSession();
+
+    return successResponse(res, "Installment waived successfully", { installmentId: id, waiveAmount: waiveAmt });
+  } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
+    throw err;
+  }
+});
+
 export {
   getStudentFees,
   getPendingFees,
   getOverdueFees,
   recordPayment,
+  waiveInstallment,
   downloadReceipt,
   getRevenueStats,
   getRevenueDetailed,
