@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Clock, Users, BookOpen, Calendar, MapPin, GraduationCap, Target, Pencil, X, Plus, Trash2 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { ArrowLeft, Clock, Users, BookOpen, Calendar, MapPin, GraduationCap, Target, Pencil, X, Plus, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import toast from 'react-hot-toast';
 import { Progress } from '@/components/ui/progress';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -69,6 +70,36 @@ export default function BatchDetail() {
     },
     onError: (err) => toast.error(err.message),
   });
+  const updateProgressMutation = useMutation({
+    mutationFn: (newCoveredIds) => api.patch(`/batches/${id}/progress`, { coveredConceptIds: newCoveredIds }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['batch', id] });
+      queryClient.invalidateQueries({ queryKey: ['batches'] });
+      toast.success('Batch progress updated');
+    },
+    onError: (err) => toast.error(err.message || 'Failed to update progress'),
+  });
+
+  const [toggleConfirm, setToggleConfirm] = useState(null);
+
+  const handleToggleConcept = (conceptKey) => {
+    const isCurrentlyCovered = coveredConceptIds.includes(conceptKey);
+    const updated = isCurrentlyCovered
+      ? coveredConceptIds.filter(c => c !== conceptKey)
+      : [...coveredConceptIds, conceptKey];
+    updateProgressMutation.mutate(updated);
+  };
+
+  const requestConceptToggle = (conceptKey, conceptName, isCovered) => {
+    setToggleConfirm({ conceptKey, conceptName, isCovered });
+  };
+
+  const confirmConceptToggle = () => {
+    if (!toggleConfirm) return;
+    handleToggleConcept(toggleConfirm.conceptKey);
+    setToggleConfirm(null);
+  };
+
 
   const openEditModal = () => {
     setEditForm({
@@ -346,7 +377,7 @@ export default function BatchDetail() {
                   <BookOpen className="w-4 h-4" /> Concepts Covered
                 </h4>
                 <span className="text-sm font-semibold">
-                  {batch.coveredConceptCount || 0} / {concepts.length}
+                  {coveredCount} / {concepts.length}
                 </span>
               </div>
               <Progress
@@ -354,16 +385,29 @@ export default function BatchDetail() {
                 className="h-2.5 mb-4"
               />
               <p className="text-xs text-muted-foreground mb-3">
-                Progress is tracked automatically when attendance is taken with a topic/concept selected.
+                Click checkboxes below to update covered topics manually, or mark attendance with a topic selected.
                 {coveredCount === concepts.length ? ' All concepts covered!' : ''}
               </p>
               <div className="space-y-1.5">
                 {concepts.map((concept, index) => {
-                  const isCovered = coveredConceptIds.includes(concept._id?.toString() || concept.name);
+                  const conceptKey = concept._id?.toString() || concept.name;
+                  const isCovered = coveredConceptIds.includes(conceptKey) || coveredConceptIds.includes(concept.name);
                   return (
-                    <div key={concept._id || concept.name + index} className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">{index + 1}. {concept.name}</span>
-                      <span className={`text-xs font-medium ${isCovered ? 'text-green-600' : 'text-muted-foreground'}`}>
+                    <div
+                      key={concept._id || concept.name + index}
+                      className="flex items-center justify-between text-sm p-2 rounded-lg hover:bg-muted/40 transition-colors"
+                    >
+                      <label className="flex items-center gap-2.5 cursor-pointer text-muted-foreground hover:text-foreground flex-1">
+                        <input
+                          type="checkbox"
+                          checked={isCovered}
+                          disabled={updateProgressMutation.isPending}
+                          onChange={() => requestConceptToggle(conceptKey, concept.name, isCovered)}
+                          className="w-4 h-4 rounded border-border accent-[#235347] focus:ring-[#235347]/20 cursor-pointer"
+                        />
+                        <span>{index + 1}. {concept.name}</span>
+                      </label>
+                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${isCovered ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
                         {isCovered ? '✓ Covered' : '— Pending'}
                       </span>
                     </div>
@@ -440,103 +484,173 @@ export default function BatchDetail() {
       </Card>
 
       {/* Edit Batch Modal */}
-      {showEditModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-0  overflow-y-auto" onClick={() => { setShowEditModal(false); }}>
-          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh] border border-border/10" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
-              <h2 className="text-lg font-bold">Edit Batch</h2>
-              <button onClick={() => setShowEditModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleEditSubmit} className="p-6 space-y-4 overflow-y-auto">
-              <div>
-                <label className="text-sm font-medium">Batch Name *</label>
-                <Input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Start Date *</label>
-                <Input type="date" value={editForm.startDate} onChange={e => setEditForm(p => ({ ...p, startDate: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Faculty Members</label>
-                <div className="space-y-2 mt-1">
-                  {editForm.facultyIds.map((fid, index) => {
-                    const selectedFaculty = faculty.find(f => f._id === fid);
-                    return (
-                      <div key={index} className="flex gap-2 items-start">
-                        <div className="flex-1">
-                          <Select value={fid} onChange={e => setFacultyAt(index, e.target.value)}>
-                            <option value="">Select faculty</option>
-                            {faculty.filter(f => !editForm.facultyIds.includes(f._id) || f._id === fid).map(f => (
-                              <option key={f._id} value={f._id}>{f.name}</option>
-                            ))}
-                          </Select>
-                          {selectedFaculty && (
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {selectedFaculty.skills?.map(s => {
-                                const isMatched = (course?.concepts || []).some(c => c.name.toLowerCase() === s.toLowerCase());
-                                return (
-                                  <Badge key={s} variant="secondary" className={`text-[10px] ${isMatched ? 'bg-green-100 text-green-700' : 'bg-blue-50 text-blue-700'}`}>
-                                    {s}{isMatched && ' ✓'}
-                                  </Badge>
-                                );
-                              })}
+      {createPortal(
+        <AnimatePresence>
+          {showEditModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => { setShowEditModal(false); }}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh] border border-border/10"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
+                  <h2 className="text-lg font-bold">Edit Batch</h2>
+                  <button onClick={() => setShowEditModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
+                </div>
+                <form onSubmit={handleEditSubmit} className="p-6 space-y-4 overflow-y-auto">
+                  <div>
+                    <label className="text-sm font-medium">Batch Name *</label>
+                    <Input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Start Date *</label>
+                    <DatePicker value={editForm.startDate} onChange={e => setEditForm(p => ({ ...p, startDate: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Faculty Members</label>
+                    <div className="space-y-2 mt-1">
+                      {editForm.facultyIds.map((fid, index) => {
+                        const selectedFaculty = faculty.find(f => f._id === fid);
+                        return (
+                          <div key={index} className="flex gap-2 items-start">
+                            <div className="flex-1">
+                              <Select value={fid} onChange={e => setFacultyAt(index, e.target.value)}>
+                                <option value="">Select faculty</option>
+                                {faculty.filter(f => !editForm.facultyIds.includes(f._id) || f._id === fid).map(f => (
+                                  <option key={f._id} value={f._id}>{f.name}</option>
+                                ))}
+                              </Select>
+                              {selectedFaculty && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {selectedFaculty.skills?.map(s => {
+                                    const isMatched = (course?.concepts || []).some(c => c.name.toLowerCase() === s.toLowerCase());
+                                    return (
+                                      <Badge key={s} variant="secondary" className={`text-[10px] ${isMatched ? 'bg-green-100 text-green-700' : 'bg-blue-50 text-blue-700'}`}>
+                                        {s}{isMatched && ' ✓'}
+                                      </Badge>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                        <button type="button" onClick={() => removeFacultyRow(index)} className="p-2 text-muted-foreground hover:text-destructive mt-1">
-                          <X className="w-4 h-4" />
+                            <button type="button" onClick={() => removeFacultyRow(index)} className="p-2 text-muted-foreground hover:text-destructive mt-1">
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={addFacultyRow} className="mt-2 w-full">
+                      <Plus className="w-4 h-4 mr-1" /> Add Faculty
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium">Start Time</label>
+                      <Input type="time" value={editForm.startTime} onChange={e => setEditForm(p => ({ ...p, startTime: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">End Time</label>
+                      <Input type="time" value={editForm.endTime} onChange={e => setEditForm(p => ({ ...p, endTime: e.target.value }))} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Days</label>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
+                        <button key={day} type="button" onClick={() => toggleDay(day)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${editForm.days.includes(day)
+                            ? 'bg-primary text-white border-primary'
+                            : 'bg-white text-muted-foreground border-border hover:border-primary/30'
+                            }`}>
+                          {day}
                         </button>
-                      </div>
-                    );
-                  })}
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={addFacultyRow} className="mt-2 w-full">
-                  <Plus className="w-4 h-4 mr-1" /> Add Faculty
-                </Button>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium">Start Time</label>
-                  <Input type="time" value={editForm.startTime} onChange={e => setEditForm(p => ({ ...p, startTime: e.target.value }))} />
-                </div>
-                <div>
-                  <label className="text-sm font-medium">End Time</label>
-                  <Input type="time" value={editForm.endTime} onChange={e => setEditForm(p => ({ ...p, endTime: e.target.value }))} />
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Days</label>
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
-                    <button key={day} type="button" onClick={() => toggleDay(day)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${editForm.days.includes(day)
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-white text-muted-foreground border-border hover:border-primary/30'
-                        }`}>
-                      {day}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Max Capacity</label>
-                <Input type="number" value={editForm.maxCapacity} onChange={e => setEditForm(p => ({ ...p, maxCapacity: e.target.value }))} />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Mode</label>
-                <Select value={editForm.mode} onChange={e => setEditForm(p => ({ ...p, mode: e.target.value }))}>
-                  <option value="Online">Online</option>
-                  <option value="In-Person">In-Person</option>
-                  <option value="Hybrid">Hybrid</option>
-                </Select>
-              </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>Cancel</Button>
-                <Button type="submit" disabled={updateBatchMutation.isPending}>
-                  {updateBatchMutation.isPending ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </div>
-            </form>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Max Capacity</label>
+                    <Input type="number" value={editForm.maxCapacity} onChange={e => setEditForm(p => ({ ...p, maxCapacity: e.target.value }))} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Mode</label>
+                    <Select value={editForm.mode} onChange={e => setEditForm(p => ({ ...p, mode: e.target.value }))}>
+                      <option value="Online">Online</option>
+                      <option value="In-Person">In-Person</option>
+                      <option value="Hybrid">Hybrid</option>
+                    </Select>
+                  </div>
+                  <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                    <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>Cancel</Button>
+                    <Button type="submit" disabled={updateBatchMutation.isPending}>
+                      {updateBatchMutation.isPending ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
+      {/* Apple-style Concept Progress Confirmation Modal */}
+      {toggleConfirm && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 transition-all animate-fade-in p-4"
+          onClick={() => setToggleConfirm(null)}
+        >
+          <div
+            className="bg-white/95 backdrop-blur-xl rounded-3xl p-6 w-full max-w-sm shadow-2xl border border-white/40 text-center animate-scale-in"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4 ${toggleConfirm.isCovered ? 'bg-amber-100 text-amber-600' : 'bg-[#daf1de] text-[#235347]'
+              }`}>
+              {toggleConfirm.isCovered ? (
+                <AlertCircle className="w-7 h-7" />
+              ) : (
+                <CheckCircle2 className="w-7 h-7" />
+              )}
+            </div>
+
+            <h3 className="text-lg font-bold text-foreground mb-1.5 font-display">
+              {toggleConfirm.isCovered ? 'Unmark Topic?' : 'Mark Topic as Covered?'}
+            </h3>
+
+            <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
+              Are you sure you want to {toggleConfirm.isCovered ? 'unmark' : 'mark'} <span className="font-semibold text-foreground">"{toggleConfirm.conceptName}"</span> as {toggleConfirm.isCovered ? 'pending' : 'covered'} for this batch?
+            </p>
+
+            <div className="flex gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 rounded-full border-border hover:bg-muted/50 text-foreground font-medium"
+                onClick={() => setToggleConfirm(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                className={`flex-1 rounded-full font-medium shadow-md transition-all ${toggleConfirm.isCovered
+                  ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                  : 'bg-[#235347] hover:bg-[#163832] text-white'
+                  }`}
+                onClick={confirmConceptToggle}
+                disabled={updateProgressMutation.isPending}
+              >
+                {updateProgressMutation.isPending ? 'Updating...' : toggleConfirm.isCovered ? 'Unmark' : 'Mark Covered'}
+              </Button>
+            </div>
           </div>
         </div>,
         document.body

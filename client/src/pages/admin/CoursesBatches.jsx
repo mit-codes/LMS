@@ -3,13 +3,14 @@ import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Clock, IndianRupee, Users, BookOpen, X, Trash2, Pencil, GripVertical } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import toast from 'react-hot-toast';
@@ -401,111 +402,128 @@ export default function CoursesBatches() {
       </div>
 
       {/* Create / Edit Course Modal */}
-      {showCourseModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={closeCourseModal}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
-              <h2 className="text-lg font-bold">{editingCourse ? 'Edit Course' : 'Create New Course'}</h2>
-              <button onClick={closeCourseModal} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleCreateCourse} className="p-6 space-y-4 overflow-y-auto">
-              <div>
-                <label className="text-sm font-medium">Course Name *</label>
-                <Input value={newCourse.name} onChange={e => setNewCourse(p => ({ ...p, name: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Category</label>
-                <Select value={newCourse.category} onChange={e => setNewCourse(p => ({ ...p, category: e.target.value }))}>
-                  <option value="TECHNOLOGY">Technology</option>
-                  <option value="DESIGN">Design</option>
-                  <option value="DATA SCIENCE">Data Science</option>
-                  <option value="MARKETING">Marketing</option>
-                </Select>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium">Duration Value</label>
-                  <Input type="number" value={newCourse.durationValue} onChange={e => setNewCourse(p => ({ ...p, durationValue: e.target.value }))} />
+      {createPortal(
+        <AnimatePresence>
+          {showCourseModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={closeCourseModal}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
+                  <h2 className="text-lg font-bold">{editingCourse ? 'Edit Course' : 'Create New Course'}</h2>
+                  <button onClick={closeCourseModal} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
                 </div>
-                <div>
-                  <label className="text-sm font-medium">Unit</label>
-                  <Select value={newCourse.durationUnit} onChange={e => setNewCourse(p => ({ ...p, durationUnit: e.target.value }))}>
-                    <option value="months">Months</option>
-                    <option value="weeks">Weeks</option>
-                    <option value="days">Days</option>
-                  </Select>
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Total Fee (₹) *</label>
-                <Input type="number" value={newCourse.totalFee} onChange={e => setNewCourse(p => ({ ...p, totalFee: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Course Concepts / Topics</label>
-                <p className="text-xs text-muted-foreground mb-2">Add topics like HTML, CSS, JavaScript, React, Node.js, etc. (drag to reorder)</p>
-                <div className="flex gap-2 mb-3">
-                  <Input
-                    value={newConcept}
-                    onChange={e => setNewConcept(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addConcept())}
-                    placeholder="Enter concept name (e.g., HTML, React, Node.js)"
-                  />
-                  <Button type="button" onClick={addConcept} variant="outline" className="h-10">
-                    <Plus className="w-4 h-4" />
-                  </Button>
-                </div>
-                {newCourse.concepts.length > 0 && (
-                  <div className="space-y-2 max-h-60 overflow-y-auto border border-border rounded-lg p-3 bg-muted/30">
-                    {newCourse.concepts.map((concept, index) => (
-                      <div key={concept.name + index} className="flex items-center gap-2 p-2 bg-white border border-border rounded-lg">
-                        <button
-                          type="button"
-                          onMouseDown={e => e.preventDefault()}
-                          className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing p-1"
-                        >
-                          <GripVertical className="w-4 h-4" />
-                        </button>
-                        <span className="flex-1 text-sm font-medium">{concept.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => moveConcept(index, index - 1)}
-                          disabled={index === 0}
-                          className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => moveConcept(index, index + 1)}
-                          disabled={index === newCourse.concepts.length - 1}
-                          className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l7-7m-7 7v-18" /></svg>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeConcept(index)}
-                          className="p-1 text-red-500 hover:text-red-700"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                <form onSubmit={handleCreateCourse} className="p-6 space-y-4 overflow-y-auto">
+                  <div>
+                    <label className="text-sm font-medium">Course Name *</label>
+                    <Input value={newCourse.name} onChange={e => setNewCourse(p => ({ ...p, name: e.target.value }))} required />
                   </div>
-                )}
-                {newCourse.concepts.length === 0 && (
-                  <p className="text-sm text-muted-foreground italic">No concepts added yet. Add topics like HTML, CSS, JavaScript, React, Node.js, etc.</p>
-                )}
-              </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <Button type="button" variant="outline" onClick={closeCourseModal}>Cancel</Button>
-                <Button type="submit" disabled={isCoursePending}>
-                  {isCoursePending ? (editingCourse ? 'Saving...' : 'Creating...') : (editingCourse ? 'Save Changes' : 'Create Course')}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>,
+                  <div>
+                    <label className="text-sm font-medium">Category</label>
+                    <Select value={newCourse.category} onChange={e => setNewCourse(p => ({ ...p, category: e.target.value }))}>
+                      <option value="TECHNOLOGY">Technology</option>
+                      <option value="DESIGN">Design</option>
+                      <option value="DATA SCIENCE">Data Science</option>
+                      <option value="MARKETING">Marketing</option>
+                    </Select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium">Duration Value</label>
+                      <Input type="number" value={newCourse.durationValue} onChange={e => setNewCourse(p => ({ ...p, durationValue: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Unit</label>
+                      <Select value={newCourse.durationUnit} onChange={e => setNewCourse(p => ({ ...p, durationUnit: e.target.value }))}>
+                        <option value="months">Months</option>
+                        <option value="weeks">Weeks</option>
+                        <option value="days">Days</option>
+                      </Select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Total Fee (₹) *</label>
+                    <Input type="number" value={newCourse.totalFee} onChange={e => setNewCourse(p => ({ ...p, totalFee: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Course Concepts / Topics</label>
+                    <p className="text-xs text-muted-foreground mb-2">Add topics like HTML, CSS, JavaScript, React, Node.js, etc. (drag to reorder)</p>
+                    <div className="flex gap-2 mb-3">
+                      <Input
+                        value={newConcept}
+                        onChange={e => setNewConcept(e.target.value)}
+                        onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addConcept())}
+                        placeholder="Enter concept name (e.g., HTML, React, Node.js)"
+                      />
+                      <Button type="button" onClick={addConcept} variant="outline" className="h-10">
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    {newCourse.concepts.length > 0 && (
+                      <div className="space-y-2 max-h-60 overflow-y-auto border border-border rounded-lg p-3 bg-muted/30">
+                        {newCourse.concepts.map((concept, index) => (
+                          <div key={concept.name + index} className="flex items-center gap-2 p-2 bg-white border border-border rounded-lg">
+                            <button
+                              type="button"
+                              onMouseDown={e => e.preventDefault()}
+                              className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing p-1"
+                            >
+                              <GripVertical className="w-4 h-4" />
+                            </button>
+                            <span className="flex-1 text-sm font-medium">{concept.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => moveConcept(index, index - 1)}
+                              disabled={index === 0}
+                              className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveConcept(index, index + 1)}
+                              disabled={index === newCourse.concepts.length - 1}
+                              className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l7-7m-7 7v-18" /></svg>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeConcept(index)}
+                              className="p-1 text-red-500 hover:text-red-700"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {newCourse.concepts.length === 0 && (
+                      <p className="text-sm text-muted-foreground italic">No concepts added yet. Add topics like HTML, CSS, JavaScript, React, Node.js, etc.</p>
+                    )}
+                  </div>
+                  <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                    <Button type="button" variant="outline" onClick={closeCourseModal}>Cancel</Button>
+                    <Button type="submit" disabled={isCoursePending}>
+                      {isCoursePending ? (editingCourse ? 'Saving...' : 'Creating...') : (editingCourse ? 'Save Changes' : 'Create Course')}
+                    </Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
         document.body
       )}
 
@@ -523,153 +541,170 @@ export default function CoursesBatches() {
       />
 
       {/* Create Batch Modal */}
-      {showBatchModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => { setShowBatchModal(false); setNewBatch(defaultBatch); }}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
-              <h2 className="text-lg font-bold">Create New Batch</h2>
-              <button onClick={() => { setShowBatchModal(false); setNewBatch(defaultBatch); }} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleCreateBatch} className="p-6 space-y-4 overflow-y-auto">
-              <div>
-                <label className="text-sm font-medium">Batch Name *</label>
-                <Input value={newBatch.name} onChange={e => setNewBatch(p => ({ ...p, name: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Course *</label>
-                <Select value={newBatch.courseId} onChange={e => setNewBatch(p => ({ ...p, courseId: e.target.value }))} required>
-                  <option value="">Select course</option>
-                  {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Start Date *</label>
-                <Input type="date" value={newBatch.startDate} onChange={e => setNewBatch(p => ({ ...p, startDate: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Faculty Members</label>
-                <div className="space-y-2 mt-1">
-                  {newBatch.facultyIds.map((fid, index) => {
-                    const selectedFaculty = faculty.find(f => f._id === fid);
-                    return (
-                      <div key={index} className="flex gap-2 items-start">
-                        <div className="flex-1">
-                          <Select value={fid} onChange={e => setFacultyAt(index, e.target.value)}>
-                            <option value="">Select faculty</option>
-                            {faculty.filter(f => !newBatch.facultyIds.includes(f._id) || f._id === fid).map(f => (
-                              <option key={f._id} value={f._id}>{f.name}</option>
-                            ))}
-                          </Select>
-                          {selectedFaculty?.skills?.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {selectedFaculty.skills.map(s => (
-                                <Badge key={s} variant="secondary" className="text-[10px] bg-blue-50 text-blue-700">{s}</Badge>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeFacultyRow(index)}
-                          className="p-2 text-muted-foreground hover:text-destructive mt-1"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    );
-                  })}
+      {createPortal(
+        <AnimatePresence>
+          {showBatchModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => { setShowBatchModal(false); setNewBatch(defaultBatch); }}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
+                  <h2 className="text-lg font-bold">Create New Batch</h2>
+                  <button onClick={() => { setShowBatchModal(false); setNewBatch(defaultBatch); }} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={addFacultyRow} className="mt-2 w-full">
-                  <Plus className="w-4 h-4 mr-1" /> {newBatch.facultyIds.length === 0 ? 'Assign Faculty' : 'Add Another Faculty'}
-                </Button>
-              </div>
-
-              {/* Course Concept & Faculty Skill Matching */}
-              {newBatch.courseId && newBatch.facultyIds.some(f => f) && courses.length > 0 && (() => {
-                const selectedCourse = courses.find(c => c._id === newBatch.courseId);
-                const courseConcepts = selectedCourse?.concepts || [];
-                const selectedFacultyList = faculty.filter(f => newBatch.facultyIds.includes(f._id));
-                if (courseConcepts.length === 0 || selectedFacultyList.length === 0) return null;
-                return (
-                  <div className="border border-border rounded-lg p-3 bg-muted/30">
-                    <h4 className="text-sm font-semibold mb-2 flex items-center gap-1">
-                      <BookOpen className="w-4 h-4" /> Skill Matching
-                    </h4>
-                    <p className="text-xs text-muted-foreground mb-2">Course concepts matched with faculty skills:</p>
-                    <div className="space-y-1.5">
-                      {courseConcepts.map((concept, idx) => {
-                        const matchedFaculty = selectedFacultyList.filter(f =>
-                          (f.skills || []).some(s => s.toLowerCase() === concept.name.toLowerCase())
-                        );
+                <form onSubmit={handleCreateBatch} className="p-6 space-y-4 overflow-y-auto">
+                  <div>
+                    <label className="text-sm font-medium">Batch Name *</label>
+                    <Input value={newBatch.name} onChange={e => setNewBatch(p => ({ ...p, name: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Course *</label>
+                    <Select value={newBatch.courseId} onChange={e => setNewBatch(p => ({ ...p, courseId: e.target.value }))} required>
+                      <option value="">Select course</option>
+                      {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Start Date *</label>
+                    <DatePicker value={newBatch.startDate} onChange={e => setNewBatch(p => ({ ...p, startDate: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Faculty Members</label>
+                    <div className="space-y-2 mt-1">
+                      {newBatch.facultyIds.map((fid, index) => {
+                        const selectedFaculty = faculty.find(f => f._id === fid);
                         return (
-                          <div key={concept._id || idx} className="flex items-center justify-between text-xs">
-                            <span className="font-medium">{concept.name}</span>
-                            <span>
-                              {matchedFaculty.length > 0 ? (
-                                matchedFaculty.map(f => (
-                                  <Badge key={f._id} variant="secondary" className="text-[10px] bg-green-100 text-green-700 ml-1">
-                                    {f.name}
-                                  </Badge>
-                                ))
-                              ) : (
-                                <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                                  No match
-                                </Badge>
+                          <div key={index} className="flex gap-2 items-start">
+                            <div className="flex-1">
+                              <Select value={fid} onChange={e => setFacultyAt(index, e.target.value)}>
+                                <option value="">Select faculty</option>
+                                {faculty.filter(f => !newBatch.facultyIds.includes(f._id) || f._id === fid).map(f => (
+                                  <option key={f._id} value={f._id}>{f.name}</option>
+                                ))}
+                              </Select>
+                              {selectedFaculty?.skills?.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {selectedFaculty.skills.map(s => (
+                                    <Badge key={s} variant="secondary" className="text-[10px] bg-blue-50 text-blue-700">{s}</Badge>
+                                  ))}
+                                </div>
                               )}
-                            </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeFacultyRow(index)}
+                              className="p-2 text-muted-foreground hover:text-destructive mt-1"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
                           </div>
                         );
                       })}
                     </div>
+                    <Button type="button" variant="outline" size="sm" onClick={addFacultyRow} className="mt-2 w-full">
+                      <Plus className="w-4 h-4 mr-1" /> {newBatch.facultyIds.length === 0 ? 'Assign Faculty' : 'Add Another Faculty'}
+                    </Button>
                   </div>
-                );
-              })()}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium">Start Time</label>
-                  <Input type="time" value={newBatch.startTime} onChange={e => setNewBatch(p => ({ ...p, startTime: e.target.value }))} />
-                </div>
-                <div>
-                  <label className="text-sm font-medium">End Time</label>
-                  <Input type="time" value={newBatch.endTime} onChange={e => setNewBatch(p => ({ ...p, endTime: e.target.value }))} />
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Days</label>
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
-                    <button key={day} type="button" onClick={() => toggleDay(day)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${newBatch.days.includes(day)
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-white text-muted-foreground border-border hover:border-primary/30'
-                        }`}>
-                      {day}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Max Capacity</label>
-                <Input type="number" value={newBatch.maxCapacity} onChange={e => setNewBatch(p => ({ ...p, maxCapacity: e.target.value }))} />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Mode</label>
-                <Select value={newBatch.mode} onChange={e => setNewBatch(p => ({ ...p, mode: e.target.value }))}>
-                  <option value="Online">Online</option>
-                  <option value="In-Person">In-Person</option>
-                  <option value="Hybrid">Hybrid</option>
-                </Select>
-              </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => { setShowBatchModal(false); setNewBatch(defaultBatch); }}>Cancel</Button>
-                <Button type="submit" disabled={createBatchMutation.isPending}>
-                  {createBatchMutation.isPending ? 'Creating...' : 'Create Batch'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>,
+                  {/* Course Concept & Faculty Skill Matching */}
+                  {newBatch.courseId && newBatch.facultyIds.some(f => f) && courses.length > 0 && (() => {
+                    const selectedCourse = courses.find(c => c._id === newBatch.courseId);
+                    const courseConcepts = selectedCourse?.concepts || [];
+                    const selectedFacultyList = faculty.filter(f => newBatch.facultyIds.includes(f._id));
+                    if (courseConcepts.length === 0 || selectedFacultyList.length === 0) return null;
+                    return (
+                      <div className="border border-border rounded-lg p-3 bg-muted/30">
+                        <h4 className="text-sm font-semibold mb-2 flex items-center gap-1">
+                          <BookOpen className="w-4 h-4" /> Skill Matching
+                        </h4>
+                        <p className="text-xs text-muted-foreground mb-2">Course concepts matched with faculty skills:</p>
+                        <div className="space-y-1.5">
+                          {courseConcepts.map((concept, idx) => {
+                            const matchedFaculty = selectedFacultyList.filter(f =>
+                              (f.skills || []).some(s => s.toLowerCase() === concept.name.toLowerCase())
+                            );
+                            return (
+                              <div key={concept._id || idx} className="flex items-center justify-between text-xs">
+                                <span className="font-medium">{concept.name}</span>
+                                <span>
+                                  {matchedFaculty.length > 0 ? (
+                                    matchedFaculty.map(f => (
+                                      <Badge key={f._id} variant="secondary" className="text-[10px] bg-green-100 text-green-700 ml-1">
+                                        {f.name}
+                                      </Badge>
+                                    ))
+                                  ) : (
+                                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                                      No match
+                                    </Badge>
+                                  )}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium">Start Time</label>
+                      <Input type="time" value={newBatch.startTime} onChange={e => setNewBatch(p => ({ ...p, startTime: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">End Time</label>
+                      <Input type="time" value={newBatch.endTime} onChange={e => setNewBatch(p => ({ ...p, endTime: e.target.value }))} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Days</label>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
+                        <button key={day} type="button" onClick={() => toggleDay(day)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${newBatch.days.includes(day)
+                            ? 'bg-primary text-white border-primary'
+                            : 'bg-white text-muted-foreground border-border hover:border-primary/30'
+                            }`}>
+                          {day}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Max Capacity</label>
+                    <Input type="number" value={newBatch.maxCapacity} onChange={e => setNewBatch(p => ({ ...p, maxCapacity: e.target.value }))} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Mode</label>
+                    <Select value={newBatch.mode} onChange={e => setNewBatch(p => ({ ...p, mode: e.target.value }))}>
+                      <option value="Online">Online</option>
+                      <option value="In-Person">In-Person</option>
+                      <option value="Hybrid">Hybrid</option>
+                    </Select>
+                  </div>
+                  <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                    <Button type="button" variant="outline" onClick={() => { setShowBatchModal(false); setNewBatch(defaultBatch); }}>Cancel</Button>
+                    <Button type="submit" disabled={createBatchMutation.isPending}>
+                      {createBatchMutation.isPending ? 'Creating...' : 'Create Batch'}
+                    </Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
         document.body
       )}
 

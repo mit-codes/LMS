@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { IndianRupee, ChevronLeft, ChevronRight, AlertTriangle, Clock, X, Search, XCircle, Filter, Calendar } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import api, { getErrorMessage } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { SkeletonTable } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import toast from 'react-hot-toast';
 
 function formatCurrency(amount) {
@@ -25,11 +26,11 @@ export default function FeeManagement() {
   const [paymentData, setPaymentData] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
   const [waiveType, setWaiveType] = useState('none'); // 'none' | 'full' | 'partly'
   const [waiveAmountInput, setWaiveAmountInput] = useState('');
-  
+
   // Search state
   const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
-  
+
   const queryClient = useQueryClient();
 
   const { data: pendingData, isLoading: pendingLoading } = useQuery({
@@ -119,12 +120,12 @@ export default function FeeManagement() {
   }, [showPaymentModal]);
 
   const openPaymentModal = (inst) => {
-      setSelectedInstallment(inst);
-      setPaymentData(prev => ({ ...prev, amount: inst.amount.toString() }));
-      setWaiveType('none');
-      setWaiveAmountInput('');
-      setShowPaymentModal(true);
-    };
+    setSelectedInstallment(inst);
+    setPaymentData(prev => ({ ...prev, amount: inst.amount.toString() }));
+    setWaiveType('none');
+    setWaiveAmountInput('');
+    setShowPaymentModal(true);
+  };
 
   const handleRecordPayment = (e) => {
     e.preventDefault();
@@ -235,95 +236,95 @@ export default function FeeManagement() {
         </button>
       </div>
 
-            {/* Search Bar */}
-            <div className="flex items-center gap-3 mb-4 p-4 bg-surface/50 rounded-xl border border-border/50">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-                <Input
-                  type="text"
-                  placeholder="Search by student name, ID, mobile..."
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  className="h-9 pl-10"
-                />
-              </div>
-              <Button variant="default" size="sm" onClick={() => { setAppliedSearch(searchInput); setPage(1); }}>
-                <Filter className="w-4 h-4 mr-1" /> Search
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => { setSearchInput(''); setAppliedSearch(''); setPage(1); }}>
-                <XCircle className="w-4 h-4 mr-1" /> Clear
-              </Button>
-            </div>
+      {/* Search Bar */}
+      <div className="flex items-center gap-3 mb-4 p-4 bg-surface/50 rounded-xl border border-border/50">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
+          <Input
+            type="text"
+            placeholder="Search by student name, ID, mobile..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="h-9 pl-10"
+          />
+        </div>
+        <Button variant="default" size="sm" onClick={() => { setAppliedSearch(searchInput); setPage(1); }}>
+          <Filter className="w-4 h-4 mr-1" /> Search
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => { setSearchInput(''); setAppliedSearch(''); setPage(1); }}>
+          <XCircle className="w-4 h-4 mr-1" /> Clear
+        </Button>
+      </div>
 
-            <Card>
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead>
-                          <tr className="border-b border-border bg-surface/50">
-                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Student</th>
-                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Installment</th>
-                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Amount</th>
-                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Due Date</th>
-                            {activeTab === 'overdue' && <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Overdue</th>}
-                            <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
-                            <th className="text-right p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {isLoading ? (
-                            <tr>
-                              <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center">
-                                <SkeletonTable rows={3} cols={activeTab === 'overdue' ? 7 : 6} />
-                              </td>
-                            </tr>
-                          ) : installments.length === 0 ? (
-                            <tr>
-                              <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center text-muted-foreground">
-                                No {activeTab} installments found
-                              </td>
-                            </tr>
-                          ) : (
-                            Object.entries(groupedInstallments)
-                                                          .sort(([a], [b]) => parseInt(a) - parseInt(b))
-                                                          .flatMap(([instNum, insts]) => [
-                                                            <tr key={`header-${instNum}`}>
-                                                              <td colSpan={activeTab === 'overdue' ? 7 : 6} className="px-4 pt-4 pb-2">
-                                                                <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
-                                                                  <Calendar className="w-4 h-4" />
-                                                                  Installment #{instNum}
-                                                                </h3>
-                                                              </td>
-                                                            </tr>,
-                                                            ...insts.map((inst) => (
-                                  <tr key={inst._id} className="border-b border-border hover:bg-surface/50">
-                                    <td className="p-4">
-                                      <p className="font-medium text-sm">{inst.studentId?.name || 'N/A'}</p>
-                                      <p className="text-xs text-muted-foreground">{inst.studentId?.studentId || 'N/A'}</p>
-                                    </td>
-                                    <td className="p-4 text-sm">#{inst.installmentNumber}</td>
-                                    <td className="p-4 text-sm font-semibold">{formatCurrency(inst.amount)}</td>
-                                    <td className="p-4 text-sm">{new Date(inst.dueDate).toLocaleDateString()}</td>
-                                    {activeTab === 'overdue' && (
-                                      <td className="p-4 text-sm text-red-600 font-medium">
-                                        {inst.daysOverdue ? `${inst.daysOverdue} days` : 'Overdue'}
-                                      </td>
-                                    )}
-                                    <td className="p-4">
-                                      <Badge variant={activeTab === 'overdue' ? 'destructive' : 'warning'}>{inst.status}</Badge>
-                                    </td>
-                                    <td className="p-4 text-right">
-                                      <Button size="sm" onClick={() => openPaymentModal(inst)}>
-                                        <IndianRupee className="w-4 h-4 mr-1" />
-                                        Record Payment
-                                      </Button>
-                                    </td>
-                                  </tr>
-                                ))
-                              ])
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-border bg-surface/50">
+                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Student</th>
+                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Installment</th>
+                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Amount</th>
+                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Due Date</th>
+                {activeTab === 'overdue' && <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Overdue</th>}
+                <th className="text-left p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
+                <th className="text-right p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr>
+                  <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center">
+                    <SkeletonTable rows={3} cols={activeTab === 'overdue' ? 7 : 6} />
+                  </td>
+                </tr>
+              ) : installments.length === 0 ? (
+                <tr>
+                  <td colSpan={activeTab === 'overdue' ? 7 : 6} className="p-8 text-center text-muted-foreground">
+                    No {activeTab} installments found
+                  </td>
+                </tr>
+              ) : (
+                Object.entries(groupedInstallments)
+                  .sort(([a], [b]) => parseInt(a) - parseInt(b))
+                  .flatMap(([instNum, insts]) => [
+                    <tr key={`header-${instNum}`}>
+                      <td colSpan={activeTab === 'overdue' ? 7 : 6} className="px-4 pt-4 pb-2">
+                        <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+                          <Calendar className="w-4 h-4" />
+                          Installment #{instNum}
+                        </h3>
+                      </td>
+                    </tr>,
+                    ...insts.map((inst) => (
+                      <tr key={inst._id} className="border-b border-border hover:bg-surface/50">
+                        <td className="p-4">
+                          <p className="font-medium text-sm">{inst.studentId?.name || 'N/A'}</p>
+                          <p className="text-xs text-muted-foreground">{inst.studentId?.studentId || 'N/A'}</p>
+                        </td>
+                        <td className="p-4 text-sm">#{inst.installmentNumber}</td>
+                        <td className="p-4 text-sm font-semibold">{formatCurrency(inst.amount)}</td>
+                        <td className="p-4 text-sm">{new Date(inst.dueDate).toLocaleDateString()}</td>
+                        {activeTab === 'overdue' && (
+                          <td className="p-4 text-sm text-red-600 font-medium">
+                            {inst.daysOverdue ? `${inst.daysOverdue} days` : 'Overdue'}
+                          </td>
+                        )}
+                        <td className="p-4">
+                          <Badge variant={activeTab === 'overdue' ? 'destructive' : 'warning'}>{inst.status}</Badge>
+                        </td>
+                        <td className="p-4 text-right">
+                          <Button size="sm" onClick={() => openPaymentModal(inst)}>
+                            <IndianRupee className="w-4 h-4 mr-1" />
+                            Record Payment
+                          </Button>
+                        </td>
+                      </tr>
+                    ))
+                  ])
+              )}
+            </tbody>
+          </table>
+        </div>
         {pagination.pages > 1 && (
           <div className="flex items-center justify-between p-4 border-t border-border">
             <p className="text-sm text-muted-foreground">
@@ -342,94 +343,111 @@ export default function FeeManagement() {
       </Card>
 
       {/* Record Payment Modal */}
-            {showPaymentModal && selectedInstallment && createPortal(
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in" onClick={() => setShowPaymentModal(false)}>
-                <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal animate-scale-in" onClick={e => e.stopPropagation()}>
-                  <div className="flex items-center justify-between p-6 border-b border-border">
-                    <h2 className="text-lg font-bold">{waiveType === 'full' ? 'Waive Installment' : 'Record Payment'}</h2>
-                    <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-                  </div>
-                  <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
-                    <div className="p-4 rounded-xl bg-surface">
-                      <p className="text-sm font-medium">{selectedInstallment.studentId?.name || 'Student'}</p>
-                      <p className="text-xs text-muted-foreground">Installment #{selectedInstallment.installmentNumber} • Due: {new Date(selectedInstallment.dueDate).toLocaleDateString()} • Expected: {formatCurrency(selectedInstallment.amount)}</p>
-                    </div>
-
-                    {/* Waive checkboxes */}
-                    <div className="space-y-2 p-3 rounded-xl border border-border bg-surface/50">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" checked={waiveType === 'full'} onChange={() => setWaiveType(waiveType === 'full' ? 'none' : 'full')} className="rounded" />
-                        <span className="text-sm font-medium">Waive this full installment</span>
-                      </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" name="waivePartly" checked={waiveType === 'partly'} onChange={() => setWaiveType(waiveType === 'partly' ? 'none' : 'partly')} className="rounded" />
-                        <span className="text-sm font-medium">Waive partly</span>
-                      </label>
-                      {waiveType === 'partly' && (
-                        <div className="ml-6 mt-1">
-                          <label className="text-xs text-muted-foreground">Waive amount (₹)</label>
-                          <Input type="number" value={waiveAmountInput} onChange={e => setWaiveAmountInput(e.target.value)} placeholder="Enter waive amount" className="mt-1" />
-                          {waiveAmountInput && parseFloat(waiveAmountInput) > 0 && parseFloat(waiveAmountInput) < selectedInstallment.amount && (
-                            <p className="text-xs text-muted-foreground mt-1">
-                              Payable: <span className="font-semibold text-foreground">{formatCurrency(selectedInstallment.amount - parseFloat(waiveAmountInput))}</span>
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Payment fields — hidden when full waive */}
-                    {waiveType !== 'full' && (
-                      <>
-                        <div>
-                          <label className="text-sm font-medium">Amount (₹) *</label>
-                          <Input type="number" value={waiveType === 'partly' ? (selectedInstallment.amount - parseFloat(waiveAmountInput || 0)).toString() : paymentData.amount} onChange={e => setPaymentData(p => ({ ...p, amount: e.target.value }))} disabled={waiveType === 'partly'} required={waiveType !== 'full'} />
-                          {waiveType !== 'partly' && paymentData.amount && Number(paymentData.amount) > Number(selectedInstallment.amount) && (
-                            <p className="text-xs text-green-600 mt-1">Overpayment will reduce next installment</p>
-                          )}
-                          {waiveType !== 'partly' && paymentData.amount && Number(paymentData.amount) < Number(selectedInstallment.amount) && (
-                            <p className="text-xs text-amber-600 mt-1">Underpayment will be added to next installment</p>
-                          )}
-                        </div>
-                        <div>
-                          <label className="text-sm font-medium">Payment Date *</label>
-                          <Input type="date" value={paymentData.paymentDate} onChange={e => setPaymentData(p => ({ ...p, paymentDate: e.target.value }))} required />
-                        </div>
-                        <div>
-                          <label className="text-sm font-medium">Payment Mode *</label>
-                          <Select value={paymentData.paymentMode} onChange={e => setPaymentData(p => ({ ...p, paymentMode: e.target.value }))}>
-                            <option value="Cash">Cash</option>
-                            <option value="Card">Card</option>
-                            <option value="UPI">UPI</option>
-                            <option value="Bank Transfer">Bank Transfer</option>
-                            <option value="Cheque">Cheque</option>
-                          </Select>
-                        </div>
-                        <div>
-                          <label className="text-sm font-medium">Reference No.</label>
-                          <Input value={paymentData.referenceNo} onChange={e => setPaymentData(p => ({ ...p, referenceNo: e.target.value }))} placeholder="Transaction / UTR ref" />
-                        </div>
-                        <div>
-                          <label className="text-sm font-medium">Notes</label>
-                          <Textarea value={paymentData.notes} onChange={e => setPaymentData(p => ({ ...p, notes: e.target.value }))}
-                            rows={2} placeholder="Optional notes" />
-                        </div>
-                      </>
-                    )}
-
-                    <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                      <Button type="button" variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
-                      <Button type="submit" disabled={recordPaymentMutation.isPending || waiveMutation.isPending} variant={waiveType === 'full' ? 'destructive' : 'default'}>
-                        {waiveType === 'full'
-                          ? (waiveMutation.isPending ? 'Waiving...' : 'Waive Installment')
-                          : (recordPaymentMutation.isPending ? 'Recording...' : 'Confirm Payment')}
-                      </Button>
-                    </div>
-                  </form>
+      {createPortal(
+        <AnimatePresence>
+          {showPaymentModal && selectedInstallment && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => setShowPaymentModal(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between p-6 border-b border-border">
+                  <h2 className="text-lg font-bold">{waiveType === 'full' ? 'Waive Installment' : 'Record Payment'}</h2>
+                  <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
                 </div>
-              </div>,
-              document.body
-            )}
+                <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
+                  <div className="p-4 rounded-xl bg-surface">
+                    <p className="text-sm font-medium">{selectedInstallment.studentId?.name || 'Student'}</p>
+                    <p className="text-xs text-muted-foreground">Installment #{selectedInstallment.installmentNumber} • Due: {new Date(selectedInstallment.dueDate).toLocaleDateString()} • Expected: {formatCurrency(selectedInstallment.amount)}</p>
+                  </div>
+
+                  {/* Waive checkboxes */}
+                  <div className="space-y-2 p-3 rounded-xl border border-border bg-surface/50">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={waiveType === 'full'} onChange={() => setWaiveType(waiveType === 'full' ? 'none' : 'full')} className="rounded" />
+                      <span className="text-sm font-medium">Waive this full installment</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="waivePartly" checked={waiveType === 'partly'} onChange={() => setWaiveType(waiveType === 'partly' ? 'none' : 'partly')} className="rounded" />
+                      <span className="text-sm font-medium">Waive partly</span>
+                    </label>
+                    {waiveType === 'partly' && (
+                      <div className="ml-6 mt-1">
+                        <label className="text-xs text-muted-foreground">Waive amount (₹)</label>
+                        <Input type="number" value={waiveAmountInput} onChange={e => setWaiveAmountInput(e.target.value)} placeholder="Enter waive amount" className="mt-1" />
+                        {waiveAmountInput && parseFloat(waiveAmountInput) > 0 && parseFloat(waiveAmountInput) < selectedInstallment.amount && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Payable: <span className="font-semibold text-foreground">{formatCurrency(selectedInstallment.amount - parseFloat(waiveAmountInput))}</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Payment fields — hidden when full waive */}
+                  {waiveType !== 'full' && (
+                    <>
+                      <div>
+                        <label className="text-sm font-medium">Amount (₹) *</label>
+                        <Input type="number" value={waiveType === 'partly' ? (selectedInstallment.amount - parseFloat(waiveAmountInput || 0)).toString() : paymentData.amount} onChange={e => setPaymentData(p => ({ ...p, amount: e.target.value }))} disabled={waiveType === 'partly'} required={waiveType !== 'full'} />
+                        {waiveType !== 'partly' && paymentData.amount && Number(paymentData.amount) > Number(selectedInstallment.amount) && (
+                          <p className="text-xs text-green-600 mt-1">Overpayment will reduce next installment</p>
+                        )}
+                        {waiveType !== 'partly' && paymentData.amount && Number(paymentData.amount) < Number(selectedInstallment.amount) && (
+                          <p className="text-xs text-amber-600 mt-1">Underpayment will be added to next installment</p>
+                        )}
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium">Payment Date *</label>
+                        <DatePicker value={paymentData.paymentDate} onChange={e => setPaymentData(p => ({ ...p, paymentDate: e.target.value }))} required />
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium">Payment Mode *</label>
+                        <Select value={paymentData.paymentMode} onChange={e => setPaymentData(p => ({ ...p, paymentMode: e.target.value }))}>
+                          <option value="Cash">Cash</option>
+                          <option value="Card">Card</option>
+                          <option value="UPI">UPI</option>
+                          <option value="Bank Transfer">Bank Transfer</option>
+                          <option value="Cheque">Cheque</option>
+                        </Select>
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium">Reference No.</label>
+                        <Input value={paymentData.referenceNo} onChange={e => setPaymentData(p => ({ ...p, referenceNo: e.target.value }))} placeholder="Transaction / UTR ref" />
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium">Notes</label>
+                        <Textarea value={paymentData.notes} onChange={e => setPaymentData(p => ({ ...p, notes: e.target.value }))}
+                          rows={2} placeholder="Optional notes" />
+                      </div>
+                    </>
+                  )}
+
+                  <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                    <Button type="button" variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
+                    <Button type="submit" disabled={recordPaymentMutation.isPending || waiveMutation.isPending} variant={waiveType === 'full' ? 'destructive' : 'default'}>
+                      {waiveType === 'full'
+                        ? (waiveMutation.isPending ? 'Waiving...' : 'Waive Installment')
+                        : (recordPaymentMutation.isPending ? 'Recording...' : 'Confirm Payment')}
+                    </Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </motion.div>
   );
 }

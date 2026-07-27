@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import toast from 'react-hot-toast';
 
 const statusColors = {
@@ -211,18 +212,18 @@ export default function LeadDetail() {
   };
 
   const openConvertModal = () => {
-      const course = courses.find(c => c._id === lead?.courseInterested?._id);
-      setConvertData({
-        courseId: lead?.courseInterested?._id || '',
-        batchId: '',
-        totalFee: course?.totalFee?.toString() || '',
-        netPayable: course?.totalFee?.toString() || '',
-        installments: '1',
-        discount: '',
-        discountReason: '',
-      });
-      setShowConvertModal(true);
-    };
+    const course = courses.find(c => c._id === lead?.courseInterested?._id);
+    setConvertData({
+      courseId: lead?.courseInterested?._id || '',
+      batchId: '',
+      totalFee: course?.totalFee?.toString() || '',
+      netPayable: course?.totalFee?.toString() || '',
+      installments: '1',
+      discount: '',
+      discountReason: '',
+    });
+    setShowConvertModal(true);
+  };
 
   const openEditModal = () => {
     setEditLead({
@@ -454,7 +455,7 @@ export default function LeadDetail() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium mb-2">Next Follow-up Date</label>
-                      <Input type="date" value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} />
+                      <DatePicker value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} />
                     </div>
                     <div>
                       <label className="block text-sm font-medium mb-2">Action Type</label>
@@ -482,129 +483,180 @@ export default function LeadDetail() {
       </div>
 
       {/* Edit Modal */}
-      {showEditModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowEditModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
-              <h2 className="text-lg font-bold">Edit Lead</h2>
-              <button onClick={() => setShowEditModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleEditLead} className="p-6 space-y-4 overflow-y-auto">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Full Name</label>
-                  <Input value={editLead.name} onChange={e => setEditLead(p => ({ ...p, name: e.target.value }))} required />
+      {createPortal(
+        <AnimatePresence>
+          {showEditModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => setShowEditModal(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh]"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
+                  <h2 className="text-lg font-bold">Edit Lead</h2>
+                  <button onClick={() => setShowEditModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
                 </div>
-                <div>
-                  <label className="text-sm font-medium">Mobile</label>
-                  <Input value={editLead.mobile} onChange={e => setEditLead(p => ({ ...p, mobile: e.target.value }))} required />
-                </div>
-                <div>
-                  <label className="text-sm font-medium">Source</label>
-                  <Select value={editLead.source} onChange={e => setEditLead(p => ({ ...p, source: e.target.value }))}>
-                    {['Website', 'Walk-In', 'WhatsApp', 'Facebook', 'Instagram', 'Google Ads', 'Referral', 'JustDial', 'Other'].map(s =>
-                      <option key={s} value={s}>{s}</option>
-                    )}
-                  </Select>
-                </div>
-                <div>
-                  <label className="text-sm font-medium">Email</label>
-                  <Input value={editLead.email} onChange={e => setEditLead(p => ({ ...p, email: e.target.value }))} />
-                </div>
-                <div>
-                  <label className="text-sm font-medium">WhatsApp</label>
-                  <Input value={editLead.whatsapp} onChange={e => setEditLead(p => ({ ...p, whatsapp: e.target.value }))} />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Course Interested</label>
-                  <Select value={editLead.courseInterested} onChange={e => setEditLead(p => ({ ...p, courseInterested: e.target.value }))}>
-                    <option value="">Select course</option>
-                    {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                  </Select>
-                </div>
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Notes</label>
-                  <textarea value={editLead.notes} onChange={e => setEditLead(p => ({ ...p, notes: e.target.value }))}
-                    className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm" rows={3} />
-                </div>
-              </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>Cancel</Button>
-                <Button type="submit" disabled={updateLeadMutation.isPending}>
-                  {updateLeadMutation.isPending ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>,
+                <form onSubmit={handleEditLead} className="p-6 space-y-4 overflow-y-auto">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium">Full Name</label>
+                      <Input value={editLead.name} onChange={e => setEditLead(p => ({ ...p, name: e.target.value }))} required />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Mobile</label>
+                      <Input value={editLead.mobile} onChange={e => setEditLead(p => ({ ...p, mobile: e.target.value }))} required />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Source</label>
+                      <Select value={editLead.source} onChange={e => setEditLead(p => ({ ...p, source: e.target.value }))}>
+                        {['Website', 'Walk-In', 'WhatsApp', 'Facebook', 'Instagram', 'Google Ads', 'Referral', 'JustDial', 'Other'].map(s =>
+                          <option key={s} value={s}>{s}</option>
+                        )}
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Email</label>
+                      <Input value={editLead.email} onChange={e => setEditLead(p => ({ ...p, email: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">WhatsApp</label>
+                      <Input value={editLead.whatsapp} onChange={e => setEditLead(p => ({ ...p, whatsapp: e.target.value }))} />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium">Course Interested</label>
+                      <Select value={editLead.courseInterested} onChange={e => setEditLead(p => ({ ...p, courseInterested: e.target.value }))}>
+                        <option value="">Select course</option>
+                        {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                      </Select>
+                    </div>
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium">Notes</label>
+                      <textarea value={editLead.notes} onChange={e => setEditLead(p => ({ ...p, notes: e.target.value }))}
+                        className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm" rows={3} />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                    <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>Cancel</Button>
+                    <Button type="submit" disabled={updateLeadMutation.isPending}>
+                      {updateLeadMutation.isPending ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
         document.body
       )}
 
       {/* Change Status Modal */}
-      {showStatusModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowStatusModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border">
-              <h2 className="text-lg font-bold">Change Status</h2>
-              <button onClick={() => setShowStatusModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <div className="p-6 space-y-3">
-              <div className="text-sm text-muted-foreground mb-4">Current status: <Badge variant={statusColors[lead.status]}>{lead.status}</Badge></div>
-              {statusList.map(status => (
-                <button
-                  key={status}
-                  onClick={() => updateStatusMutation.mutate(status)}
-                  disabled={status === lead.status || updateStatusMutation.isPending}
-                  className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all ${status === lead.status
-                    ? 'bg-primary/10 text-primary cursor-not-allowed'
-                    : 'hover:bg-muted text-foreground hover:border-primary/20 border border-transparent'
-                    }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span>{status}</span>
-                    {status === lead.status && <CheckCircle className="w-4 h-4" />}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>,
+      {createPortal(
+        <AnimatePresence>
+          {showStatusModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => setShowStatusModal(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between p-6 border-b border-border">
+                  <h2 className="text-lg font-bold">Change Status</h2>
+                  <button onClick={() => setShowStatusModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-6 space-y-3">
+                  <div className="text-sm text-muted-foreground mb-4">Current status: <Badge variant={statusColors[lead.status]}>{lead.status}</Badge></div>
+                  {statusList.map(status => (
+                    <button
+                      key={status}
+                      onClick={() => updateStatusMutation.mutate(status)}
+                      disabled={status === lead.status || updateStatusMutation.isPending}
+                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all ${status === lead.status
+                        ? 'bg-primary/10 text-primary cursor-not-allowed'
+                        : 'hover:bg-muted text-foreground hover:border-primary/20 border border-transparent'
+                        }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span>{status}</span>
+                        {status === lead.status && <CheckCircle className="w-4 h-4" />}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
         document.body
       )}
 
       {/* Schedule Demo Modal */}
-      {showDemoModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowDemoModal(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-6 border-b border-border">
-              <h2 className="text-lg font-bold">Schedule Demo</h2>
-              <button onClick={() => setShowDemoModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleScheduleDemo} className="p-6 space-y-4">
-              <div>
-                <label className="text-sm font-medium">Demo Date *</label>
-                <Input type="date" value={demoData.scheduledDate} onChange={e => setDemoData(p => ({ ...p, scheduledDate: e.target.value }))} required />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Demo Time</label>
-                <Input type="time" value={demoData.scheduledTime} onChange={e => setDemoData(p => ({ ...p, scheduledTime: e.target.value }))} />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Mode</label>
-                <Select value={demoData.mode} onChange={e => setDemoData(p => ({ ...p, mode: e.target.value }))}>
-                  <option value="Online">Online</option>
-                  <option value="In-Person">In-Person</option>
-                </Select>
-              </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setShowDemoModal(false)}>Cancel</Button>
-                <Button type="submit" disabled={scheduleDemoMutation.isPending}>
-                  {scheduleDemoMutation.isPending ? 'Scheduling...' : 'Schedule Demo'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>,
+      {createPortal(
+        <AnimatePresence>
+          {showDemoModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => setShowDemoModal(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between p-6 border-b border-border">
+                  <h2 className="text-lg font-bold">Schedule Demo</h2>
+                  <button onClick={() => setShowDemoModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
+                </div>
+                <form onSubmit={handleScheduleDemo} className="p-6 space-y-4">
+                  <div>
+                    <label className="text-sm font-medium">Demo Date *</label>
+                    <DatePicker value={demoData.scheduledDate} onChange={e => setDemoData(p => ({ ...p, scheduledDate: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Demo Time</label>
+                    <Input type="time" value={demoData.scheduledTime} onChange={e => setDemoData(p => ({ ...p, scheduledTime: e.target.value }))} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Mode</label>
+                    <Select value={demoData.mode} onChange={e => setDemoData(p => ({ ...p, mode: e.target.value }))}>
+                      <option value="Online">Online</option>
+                      <option value="In-Person">In-Person</option>
+                    </Select>
+                  </div>
+                  <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                    <Button type="button" variant="outline" onClick={() => setShowDemoModal(false)}>Cancel</Button>
+                    <Button type="submit" disabled={scheduleDemoMutation.isPending}>
+                      {scheduleDemoMutation.isPending ? 'Scheduling...' : 'Schedule Demo'}
+                    </Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
         document.body
       )}
 
@@ -616,7 +668,7 @@ export default function LeadDetail() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
               onClick={() => setShowConvertModal(false)}
             >
               <motion.div
@@ -627,98 +679,98 @@ export default function LeadDetail() {
                 className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh] overflow-hidden"
                 onClick={e => e.stopPropagation()}
               >
-            <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
-              <h2 className="text-lg font-bold">Convert to Student</h2>
-              <button onClick={() => setShowConvertModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleConvert} className="p-6 space-y-4 overflow-y-auto">
-              {/* Student Info (read-only) */}
-              <div className="p-4 rounded-xl bg-surface">
-                <p className="text-sm font-medium">{lead.name}</p>
-                <p className="text-xs text-muted-foreground">+91 {lead.mobile}</p>
-              </div>
-
-              {/* Course & Batch */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Course *</label>
-                  <Select value={convertData.courseId} onChange={e => handleCourseChange(e.target.value)} required>
-                    <option value="">Select course</option>
-                    {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                  </Select>
+                <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
+                  <h2 className="text-lg font-bold">Convert to Student</h2>
+                  <button onClick={() => setShowConvertModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
                 </div>
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Batch *</label>
-                  <Select value={convertData.batchId} onChange={e => setConvertData(p => ({ ...p, batchId: e.target.value }))} required disabled={!convertData.courseId}>
-                    <option value="">{convertData.courseId ? 'Select batch' : 'Select course first'}</option>
-                    {filteredBatches.map(b => (
-                      <option key={b._id} value={b._id}>{b.name} ({b.enrolledCount || 0}/{b.maxCapacity} seats)</option>
-                    ))}
-                  </Select>
-                  {convertData.courseId && filteredBatches.length === 0 && (
-                    <p className="text-xs text-orange-600 mt-1">No active batches for this course</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Fee Details */}
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <label className="text-sm font-medium">Total Fee (₹) *</label>
-                                <Input type="number" value={convertData.totalFee} onChange={e => setConvertData(p => ({ ...p, totalFee: e.target.value, netPayable: (parseFloat(e.target.value) - parseFloat(convertData.discount || 0)).toString() }))} required />
-                              </div>
-                              <div>
-                                <label className="text-sm font-medium">Discount (₹)</label>
-                                <Input type="number" min="0" value={convertData.discount} onChange={e => handleDiscountChange(e.target.value)} placeholder="0" />
-                              </div>
-                              <div className="col-span-2">
-                                <label className="text-sm font-medium">Net Payable (₹) *</label>
-                                <Input type="number" value={convertData.netPayable} required className="bg-muted/50 cursor-not-allowed" readOnly />
-                              </div>
-                            </div>
-
-              {/* Installments */}
-              <div>
-                <label className="text-sm font-medium">Number of Installments</label>
-                <Input type="number" min="1" value={convertData.installments} onChange={e => setConvertData(p => ({ ...p, installments: e.target.value }))} className="appearance-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
-              </div>
-
-              {/* Installment Preview */}
-              {installmentPlan.length > 0 && (() => {
-                const count = installmentPlan.length;
-                const perMonth = installmentPlan[0].amount;
-                const total = parseFloat(convertData.netPayable) || 0;
-                return (
-                  <div className="p-3 rounded-lg bg-surface border border-border">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase mb-1">Installment Plan</p>
-                    <p className="text-sm font-medium">{count} × ₹{perMonth.toLocaleString('en-IN')} per month <span className="text-muted-foreground font-normal">(Total: ₹{total.toLocaleString('en-IN')})</span></p>
+                <form onSubmit={handleConvert} className="p-6 space-y-4 overflow-y-auto">
+                  {/* Student Info (read-only) */}
+                  <div className="p-4 rounded-xl bg-surface">
+                    <p className="text-sm font-medium">{lead.name}</p>
+                    <p className="text-xs text-muted-foreground">+91 {lead.mobile}</p>
                   </div>
-                );
-              })()}
 
-              {/* First Payment Warning */}
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200">
-                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-amber-800">First installment must be paid within 5 days</p>
-                  <p className="text-xs text-amber-600 mt-0.5">Student portal access will be activated after first payment confirmation.</p>
-                </div>
-              </div>
+                  {/* Course & Batch */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium">Course *</label>
+                      <Select value={convertData.courseId} onChange={e => handleCourseChange(e.target.value)} required>
+                        <option value="">Select course</option>
+                        {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                      </Select>
+                    </div>
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium">Batch *</label>
+                      <Select value={convertData.batchId} onChange={e => setConvertData(p => ({ ...p, batchId: e.target.value }))} required disabled={!convertData.courseId}>
+                        <option value="">{convertData.courseId ? 'Select batch' : 'Select course first'}</option>
+                        {filteredBatches.map(b => (
+                          <option key={b._id} value={b._id}>{b.name} ({b.enrolledCount || 0}/{b.maxCapacity} seats)</option>
+                        ))}
+                      </Select>
+                      {convertData.courseId && filteredBatches.length === 0 && (
+                        <p className="text-xs text-orange-600 mt-1">No active batches for this course</p>
+                      )}
+                    </div>
+                  </div>
 
-              {/* Login Credentials Info */}
-              <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
-                <p className="text-sm font-medium text-blue-800">Student Login Credentials</p>
-                <p className="text-xs text-blue-600 mt-0.5">Email: student's email | Password: <strong>studentname@123</strong></p>
-                <p className="text-xs text-blue-600">Student should change password on first login.</p>
-              </div>
+                  {/* Fee Details */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium">Total Fee (₹) *</label>
+                      <Input type="number" value={convertData.totalFee} onChange={e => setConvertData(p => ({ ...p, totalFee: e.target.value, netPayable: (parseFloat(e.target.value) - parseFloat(convertData.discount || 0)).toString() }))} required />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Discount (₹)</label>
+                      <Input type="number" min="0" value={convertData.discount} onChange={e => handleDiscountChange(e.target.value)} placeholder="0" />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium">Net Payable (₹) *</label>
+                      <Input type="number" value={convertData.netPayable} required className="bg-muted/50 cursor-not-allowed" readOnly />
+                    </div>
+                  </div>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setShowConvertModal(false)}>Cancel</Button>
-                <Button type="submit" disabled={convertMutation.isPending}>
-                  {convertMutation.isPending ? 'Converting...' : 'Confirm Conversion'}
-                </Button>
-              </div>
-            </form>
+                  {/* Installments */}
+                  <div>
+                    <label className="text-sm font-medium">Number of Installments</label>
+                    <Input type="number" min="1" value={convertData.installments} onChange={e => setConvertData(p => ({ ...p, installments: e.target.value }))} className="appearance-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
+                  </div>
+
+                  {/* Installment Preview */}
+                  {installmentPlan.length > 0 && (() => {
+                    const count = installmentPlan.length;
+                    const perMonth = installmentPlan[0].amount;
+                    const total = parseFloat(convertData.netPayable) || 0;
+                    return (
+                      <div className="p-3 rounded-lg bg-surface border border-border">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase mb-1">Installment Plan</p>
+                        <p className="text-sm font-medium">{count} × ₹{perMonth.toLocaleString('en-IN')} per month <span className="text-muted-foreground font-normal">(Total: ₹{total.toLocaleString('en-IN')})</span></p>
+                      </div>
+                    );
+                  })()}
+
+                  {/* First Payment Warning */}
+                  <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200">
+                    <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium text-amber-800">First installment must be paid within 5 days</p>
+                      <p className="text-xs text-amber-600 mt-0.5">Student portal access will be activated after first payment confirmation.</p>
+                    </div>
+                  </div>
+
+                  {/* Login Credentials Info */}
+                  <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
+                    <p className="text-sm font-medium text-blue-800">Student Login Credentials</p>
+                    <p className="text-xs text-blue-600 mt-0.5">Email: student's email | Password: <strong>studentname@123</strong></p>
+                    <p className="text-xs text-blue-600">Student should change password on first login.</p>
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                    <Button type="button" variant="outline" onClick={() => setShowConvertModal(false)}>Cancel</Button>
+                    <Button type="submit" disabled={convertMutation.isPending}>
+                      {convertMutation.isPending ? 'Converting...' : 'Confirm Conversion'}
+                    </Button>
+                  </div>
+                </form>
               </motion.div>
             </motion.div>
           )}

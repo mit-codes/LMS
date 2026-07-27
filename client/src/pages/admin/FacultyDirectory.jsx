@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Mail, Phone, BookOpen, X, Pencil, Trash2, Check } from 'lucide-react';
+import { Plus, Mail, Phone, BookOpen, X, Pencil, Trash2, Check, ChevronDown } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import toast from 'react-hot-toast';
@@ -21,6 +23,8 @@ export default function FacultyDirectory() {
   const [form, setForm] = useState(emptyForm);
   const [courseDropdownOpen, setCourseDropdownOpen] = useState(false);
   const [newSkill, setNewSkill] = useState('');
+  const courseDropdownBtnRef = useRef(null);
+  const [courseDropdownStyle, setCourseDropdownStyle] = useState({});
   const queryClient = useQueryClient();
 
   const { data: facultyData, isLoading } = useQuery({
@@ -169,7 +173,7 @@ export default function FacultyDirectory() {
         </div>
         <Button onClick={openCreate}>
           <Plus className="w-4 h-4 mr-2" />
-          + Add Faculty
+          Add Faculty
         </Button>
       </div>
 
@@ -263,7 +267,7 @@ export default function FacultyDirectory() {
 
       {/* Create / Edit Modal */}
       {showModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={closeModal}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={closeModal}>
           <div className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">{editingFaculty ? 'Edit Faculty' : 'Add Faculty Member'}</h2>
@@ -286,30 +290,51 @@ export default function FacultyDirectory() {
                 <label className="text-sm font-medium">Assign Courses</label>
                 <div className="relative">
                   <button
+                    ref={courseDropdownBtnRef}
                     type="button"
                     className="flex items-center justify-between w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm mt-1"
-                    onClick={() => setCourseDropdownOpen(!courseDropdownOpen)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!courseDropdownOpen) {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setCourseDropdownStyle({
+                          position: 'fixed',
+                          top: `${rect.bottom + 4}px`,
+                          left: `${rect.left}px`,
+                          width: `${rect.width}px`,
+                          zIndex: 9999,
+                        });
+                      }
+                      setCourseDropdownOpen(!courseDropdownOpen);
+                    }}
                   >
                     <span className={form.courses.length === 0 ? 'text-muted-foreground' : ''}>
                       {form.courses.length === 0 ? 'Select courses...' : `${form.courses.length} course(s) selected`}
                     </span>
-                    <svg className="w-4 h-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                    <ChevronDown className={cn('w-4 h-4 text-muted-foreground/40 transition-transform duration-200', courseDropdownOpen && 'rotate-180')} />
                   </button>
-                  {courseDropdownOpen && (
-                    <div className="absolute z-10 w-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                      {courses.length === 0 ? (
-                        <div className="px-3 py-2 text-sm text-muted-foreground">No courses available</div>
-                      ) : (
-                        courses.map((c) => (
-                          <div key={c._id} onClick={() => toggleCourse(c._id)} className="flex items-center gap-2 px-3 py-2 hover:bg-muted cursor-pointer text-sm">
-                            <div className={`w-4 h-4 rounded border flex items-center justify-center ${form.courses.includes(c._id) ? 'bg-primary border-primary' : 'border-input'}`}>
-                              {form.courses.includes(c._id) && <Check className="w-3 h-3 text-white" />}
+                  {courseDropdownOpen && createPortal(
+                    <>
+                      <div className="fixed inset-0 z-[9998]" onClick={() => setCourseDropdownOpen(false)} />
+                      <div
+                        style={courseDropdownStyle}
+                        className="bg-white border border-border rounded-lg shadow-floating max-h-60 overflow-y-auto py-1"
+                      >
+                        {courses.length === 0 ? (
+                          <div className="px-3 py-2 text-sm text-muted-foreground">No courses available</div>
+                        ) : (
+                          courses.map((c) => (
+                            <div key={c._id} onClick={() => toggleCourse(c._id)} className="flex items-center gap-2 px-3 py-2 hover:bg-muted cursor-pointer text-sm">
+                              <div className={`w-4 h-4 rounded border flex items-center justify-center ${form.courses.includes(c._id) ? 'bg-primary border-primary' : 'border-input'}`}>
+                                {form.courses.includes(c._id) && <Check className="w-3 h-3 text-white" />}
+                              </div>
+                              {c.name}
                             </div>
-                            {c.name}
-                          </div>
-                        ))
-                      )}
-                    </div>
+                          ))
+                        )}
+                      </div>
+                    </>,
+                    document.body
                   )}
                 </div>
                 {form.courses.length > 0 && (
@@ -359,7 +384,7 @@ export default function FacultyDirectory() {
               </div>
               <div>
                 <label className="text-sm font-medium">Joining Date</label>
-                <Input type="date" value={form.joiningDate} onChange={e => setForm(p => ({ ...p, joiningDate: e.target.value }))} />
+                <DatePicker value={form.joiningDate} onChange={e => setForm(p => ({ ...p, joiningDate: e.target.value }))} />
               </div>
               <div className="flex justify-end gap-3 pt-4 border-t border-border">
                 <Button type="button" variant="outline" onClick={closeModal}>Cancel</Button>

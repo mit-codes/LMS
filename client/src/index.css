@@ -312,3 +312,26 @@
   background: rgba(142, 182, 155, 0.3);
   color: #051f20;
 }
+
+/* ── Force base-ui dropdowns/popovers above modals ── */
+/* base-ui Portal renders to <body>. Positioner has role="presentation".
+   Ensure it and its popup children always stack above z-50 modals. */
+[data-base-ui-portal] [role="presentation"] {
+  position: fixed !important;
+  z-index: 99999 !important;
+}
+
+/* ── Dropdown open animation (CSS-only, no scale to avoid stacking contexts) ── */
+@keyframes select-popup-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.select-popup-enter {
+  animation: select-popup-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
