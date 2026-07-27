@@ -520,7 +520,7 @@ const waiveInstallment = asyncHandler(async (req, res) => {
     }
 
     await FeeStructure.findByIdAndUpdate(installment.feeStructureId, {
-      $inc: { amountPending: -waiveAmt, discount: waiveAmt },
+      $inc: { amountPending: -waiveAmt, netPayable: -waiveAmt, discount: waiveAmt },
     }, { session });
 
     await session.commitTransaction();

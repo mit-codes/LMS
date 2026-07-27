@@ -73,6 +73,9 @@ export default function FeeManagement() {
       queryClient.invalidateQueries({ queryKey: ['revenue-stats'] });
       queryClient.invalidateQueries({ queryKey: ['student-fees'] });
       toast.success('Installment waived successfully');
+      setShowPaymentModal(false);
+      setSelectedInstallment(null);
+      setPaymentData({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
