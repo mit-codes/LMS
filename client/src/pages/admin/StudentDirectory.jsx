@@ -110,7 +110,7 @@ export default function StudentDirectory() {
 
   const handleCreateStudent = (e) => {
       e.preventDefault();
-      if (!newStudent.name || !newStudent.mobile || !newStudent.courseId || !newStudent.batchId || !newStudent.totalFee || !newStudent.netPayable) {
+      if (!newStudent.name || !newStudent.mobile || !newStudent.email || !newStudent.courseId || !newStudent.batchId || !newStudent.totalFee || !newStudent.netPayable) {
         toast.error('Please fill in all required fields');
         return;
       }
@@ -345,8 +345,8 @@ export default function StudentDirectory() {
                     <Input value={newStudent.mobile} onChange={e => setNewStudent(p => ({ ...p, mobile: e.target.value }))} required />
                   </div>
                   <div>
-                    <label className="text-sm font-medium mb-1.5 block">Email</label>
-                    <Input type="email" value={newStudent.email} onChange={e => setNewStudent(p => ({ ...p, email: e.target.value }))} />
+                    <label className="text-sm font-medium mb-1.5 block">Email *</label>
+                    <Input type="email" value={newStudent.email} onChange={e => setNewStudent(p => ({ ...p, email: e.target.value }))} required />
                   </div>
                   <div className="col-span-2">
                                       <label className="text-sm font-medium mb-1.5 block">Course *</label>
@@ -380,6 +380,11 @@ export default function StudentDirectory() {
                                                                           <label className="text-sm font-medium mb-1.5 block">Installment Plan *</label>
                                                                           <Input type="number" min="1" value={newStudent.installmentPlan} onChange={e => setNewStudent(p => ({ ...p, installmentPlan: e.target.value }))} required className="appearance-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
                                                                         </div>
+                </div>
+                <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
+                  <p className="text-sm font-medium text-blue-800">Student Login Credentials</p>
+                  <p className="text-xs text-blue-600 mt-0.5">Email: student's email | Password: <strong>studentname@123</strong></p>
+                  <p className="text-xs text-blue-600">Student should change password on first login.</p>
                 </div>
                 <div className="flex justify-end gap-3 pt-4 border-t border-border/30">
                   <Button type="button" variant="outline" onClick={() => setShowAdmissionModal(false)}>Cancel</Button>

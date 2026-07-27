@@ -110,10 +110,11 @@ const randomName = () => `${randomItem(INDIAN_NAMES)} ${randomItem(INDIAN_SURNAM
 const randomAddress = () => ({
   street: `${randomInt(1, 500)}, ${randomItem(STREETS)}`,
   city: randomItem(CITIES),
-  state: 'Maharashtra',
+  state: randomItem(['Maharashtra', 'Delhi', 'Karnataka', 'Telangana', 'Tamil Nadu', 'Rajasthan', 'Uttar Pradesh', 'Gujarat', 'West Bengal']),
   pincode: `${randomInt(400000, 411062)}`
 });
-const randomEmail = (name) => `${name.toLowerCase().replace(/\s+/g, '.')}${randomInt(1, 999)}@email.com`;
+const randomEmail = (name) => `${name.toLowerCase().replace(/[\s.]+/g, '.').replace(/[^a-z0-9.]/g, '')}${randomInt(1, 999)}@toptel.com`;
+const makePassword = (name) => `${name.replace(/\s+/g, '')}@123`;
 
 // Helper to get random date in last N months
 const randomDateInLastMonths = (months) => {
@@ -183,7 +184,7 @@ async function seedLMSData() {
     const adminUser = await User.create({
       name: 'Admin User',
       email: 'admin@toptel.in',
-      password: 'admin123',
+      password: 'AdminUser@123',
       role: 'admin',
       isActive: true,
     });
@@ -194,11 +195,16 @@ async function seedLMSData() {
     const fixedStudentUser = await User.create({
       name: 'Rahul Sharma',
       email: 'rahul@toptel.in',
-      password: 'student123',
+      password: makePassword('Rahul Sharma'),
       role: 'student',
       isActive: true,
     });
     console.log('✅ Fixed student user created:', fixedStudentUser.email);
+
+    // Track all login credentials for final display
+    const credentials = [
+      { name: adminUser.name, email: adminUser.email, password: 'AdminUser@123', role: 'admin' },
+    ];
 
     // ============ CREATE COURSES ============
     console.log('\n📚 Creating courses...');
@@ -374,17 +380,26 @@ async function seedLMSData() {
       const completionDate = isCompleted ? randomDateBetween(enrollmentDate, batch.endDate) : null;
       const status = isCompleted ? 'Completed' : (batch.status === 'Active' ? 'Active' : 'On Hold');
       
+      const studentUser = await User.create({
+        name: lead.name,
+        email: lead.email || randomEmail(lead.name),
+        password: makePassword(lead.name),
+        role: 'student',
+        isActive: true,
+      });
+      credentials.push({ name: lead.name, email: studentUser.email, password: makePassword(lead.name), role: 'student' });
+
       const student = await Student.create({
         studentId: generateStudentId(),
         admissionNumber: generateAdmissionNo(),
-        userId: adminUser._id, // Will create proper user later
+        userId: studentUser._id,
         leadId: lead._id,
         name: lead.name,
         dob: randomDate(new Date(1990, 0, 1), new Date(2005, 11, 31)),
         gender: lead.gender,
         mobile: lead.mobile,
         whatsapp: lead.whatsapp,
-        email: lead.email,
+        email: lead.email || studentUser.email,
         address: randomAddress(),
         qualification: lead.education,
         institution: `${lead.education} Graduate`,
@@ -407,6 +422,8 @@ async function seedLMSData() {
         updatedAt: completionDate || new Date(),
       });
       
+      await User.findByIdAndUpdate(studentUser._id, { studentRef: student._id });
+
       students.push(student);
       studentLeads.push({ student, lead });
       batch.enrolledCount++;
@@ -442,15 +459,16 @@ async function seedLMSData() {
       let user;
       if (i === 0 && fixedStudentUser) {
         user = fixedStudentUser; // Use the fixed test student for first direct admission
-        await User.findByIdAndUpdate(user._id, { isActive: true });
+        credentials.push({ name: user.name, email: user.email, password: makePassword('Rahul Sharma'), role: 'student' });
       } else {
         user = await User.create({
           name,
           email: randomEmail(name),
-          password: 'student123',
+          password: makePassword(name),
           role: 'student',
           isActive: true,
         });
+        credentials.push({ name, email: user.email, password: makePassword(name), role: 'student' });
       }
       
       const student = await Student.create({
@@ -486,6 +504,8 @@ async function seedLMSData() {
         updatedAt: completionDate || new Date(),
       });
       
+      await User.findByIdAndUpdate(user._id, { studentRef: student._id });
+
       students.push(student);
       batch.enrolledCount++;
     }
@@ -779,6 +799,11 @@ async function seedLMSData() {
     console.log('\n📅 Batch Status Distribution:');
     for (const stat of batchStats) {
       console.log(`   ${stat._id}: ${stat.count}`);
+    }
+
+    console.log('\n🔑 ============ LOGIN CREDENTIALS ============');
+    for (const cred of credentials) {
+      console.log(`   ${cred.role === 'admin' ? '🛡️' : '👨‍🎓'} ${cred.name.padEnd(22)} | ${cred.email.padEnd(30)} | ${cred.password}`);
     }
 
     console.log('\n✅ Seeding completed successfully!');

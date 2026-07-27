@@ -43,7 +43,7 @@ export default function LeadDetail() {
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showDemoModal, setShowDemoModal] = useState(false);
   const [editLead, setEditLead] = useState({});
-  const [convertData, setConvertData] = useState({ courseId: '', batchId: '', totalFee: '', netPayable: '', installments: '1', discount: '', discountReason: '' });
+  const [convertData, setConvertData] = useState({ courseId: '', batchId: '', totalFee: '', netPayable: '', installments: '1', discount: '', discountReason: '', email: '' });
   const [demoData, setDemoData] = useState({ scheduledDate: '', scheduledTime: '', mode: 'Online' });
 
   const { data: coursesData } = useQuery({
@@ -201,6 +201,7 @@ export default function LeadDetail() {
       return;
     }
     convertMutation.mutate({
+      email: convertData.email || undefined,
       courseId: convertData.courseId,
       batchId: convertData.batchId,
       totalFee: parseFloat(convertData.totalFee),
@@ -221,6 +222,7 @@ export default function LeadDetail() {
       installments: '1',
       discount: '',
       discountReason: '',
+      email: lead?.email || '',
     });
     setShowConvertModal(true);
   };
@@ -688,6 +690,13 @@ export default function LeadDetail() {
                   <div className="p-4 rounded-xl bg-surface">
                     <p className="text-sm font-medium">{lead.name}</p>
                     <p className="text-xs text-muted-foreground">+91 {lead.mobile}</p>
+                  </div>
+
+                  {/* Email */}
+                  <div>
+                    <label className="text-sm font-medium">Email *</label>
+                    <Input type="email" value={convertData.email} onChange={e => setConvertData(p => ({ ...p, email: e.target.value }))} placeholder={lead.email || 'Enter student email'} required={!lead.email} />
+                    {!lead.email && <p className="text-xs text-orange-600 mt-1">Lead has no email — provide one for student login</p>}
                   </div>
 
                   {/* Course & Batch */}

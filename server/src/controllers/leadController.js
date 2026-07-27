@@ -1,6 +1,5 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
-import crypto from 'crypto';
 import XLSX from 'xlsx';
 import Lead from '../models/Lead.js';
 import User from '../models/User.js';
@@ -261,6 +260,10 @@ const convertLead = asyncHandler(async (req, res) => {
   const studentMobile = mobile || lead.mobile;
   const studentEmail = email || lead.email;
 
+  if (!studentEmail) {
+    return errorResponse(res, "Email is required to convert lead to student", "VALIDATION_ERROR", 400);
+  }
+
   const existingStudent = await Student.findOne({ mobile: studentMobile });
   if (existingStudent) {
     return errorResponse(res, "A student with this mobile number already exists", "VALIDATION_ERROR", 400);
@@ -280,7 +283,7 @@ const convertLead = asyncHandler(async (req, res) => {
   const newStudentId = await generateStudentId();
   const newAdmissionNo = await generateAdmissionNo();
   const studentName = (name || lead.name).trim();
-  const defaultPassword = `${crypto.randomBytes(4).toString('hex')}@Tsa${String(Math.floor(Math.random() * 90) + 10).padStart(2, '0')}`;
+  const defaultPassword = `${studentName.replace(/\s+/g, '')}@123`;
 
   const session = await mongoose.startSession();
   session.startTransaction();

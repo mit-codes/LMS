@@ -1,8 +1,8 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
-import crypto from 'crypto';
-import Student from '../models/Student.js';
+import XLSX from 'xlsx';
 import User from '../models/User.js';
+import Student from '../models/Student.js';
 import Course from '../models/Course.js';
 import Batch  from '../models/Batch.js';
 import FeeStructure  from '../models/FeeStructure.js';
@@ -413,8 +413,8 @@ const createStudent = asyncHandler(async (req, res) => {
     installmentPlan,
   } = req.body;
 
-  if (!name || !mobile || !courseId || !batchId || !totalFee || !netPayable) {
-    return errorResponse(res, "Name, mobile, course, batch, total fee, and net payable are required", "VALIDATION_ERROR", 400);
+  if (!name || !mobile || !email || !courseId || !batchId || !totalFee || !netPayable) {
+    return errorResponse(res, "Name, mobile, email, course, batch, total fee, and net payable are required", "VALIDATION_ERROR", 400);
   }
 
   if (!installmentPlan || installmentPlan.length < 1) {
@@ -457,7 +457,7 @@ const createStudent = asyncHandler(async (req, res) => {
   const newStudentId = await generateStudentId();
     const newAdmissionNo = await generateAdmissionNo();
     const studentName = name.trim();
-    const defaultPassword = `${crypto.randomBytes(4).toString('hex')}@Tsa${String(Math.floor(Math.random() * 90) + 10).padStart(2, '0')}`;
+    const defaultPassword = `${studentName.replace(/\s+/g, '')}@123`;
 
     const session = await mongoose.startSession();
     session.startTransaction();
