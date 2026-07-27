@@ -17,6 +17,7 @@ const batchSchema = new mongoose.Schema(
     maxCapacity: { type: Number, required: true },
     enrolledCount: { type: Number, default: 0 },
     status: { type: String, enum: ["Upcoming", "Active", "Completed", "Cancelled"], default: "Upcoming" },
+    coveredConceptIds: [{ type: String }],
   },
   { timestamps: true }
 );

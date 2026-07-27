@@ -68,7 +68,7 @@ const getSessionByDate = asyncHandler(async (req, res) => {
 });
 
 const markAttendance = asyncHandler(async (req, res) => {
-  const { batchId, date, records, markedBy } = req.body;
+  const { batchId, date, records, markedBy, topic, conceptId, facultyId } = req.body;
 
   if (!batchId || !date || !records || !Array.isArray(records) || records.length === 0) {
     return errorResponse(res, "batchId, date, and non-empty records array are required", "VALIDATION_ERROR", 400);
@@ -89,11 +89,23 @@ const markAttendance = asyncHandler(async (req, res) => {
   const parsedDate = new Date(date);
   parsedDate.setUTCHours(0, 0, 0, 0);
 
+  const updatePayload = { records, markedBy, batchId, date: parsedDate };
+  if (topic !== undefined) updatePayload.topic = topic;
+  if (conceptId !== undefined) updatePayload.conceptId = conceptId;
+  if (facultyId !== undefined) updatePayload.facultyId = facultyId;
+
   const session = await Attendance.findOneAndUpdate(
     { batchId, date: parsedDate },
-    { $set: { records, markedBy, batchId, date: parsedDate } },
+    { $set: updatePayload },
     { upsert: true, new: true, runValidators: true }
   );
+
+  if (conceptId || topic) {
+    const targetConcept = conceptId || topic;
+    await Batch.findByIdAndUpdate(batchId, {
+      $addToSet: { coveredConceptIds: targetConcept }
+    });
+  }
 
   const batch = await Batch.findById(batchId).select('name');
   const dateStr = parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });

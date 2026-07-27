@@ -1,34 +1,115 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, memo, useCallback } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, UserPlus, BookOpen, Calendar,
   CreditCard, Settings, Bell, HelpCircle, ChevronLeft,
   Search, LogOut, GraduationCap, Menu, X, CheckCircle,
-  Clock, CreditCard as CreditCardIcon, ChevronDown, ArrowUpRight
+  Clock, CreditCard as CreditCardIcon, ArrowUpRight
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '@/lib/api';
 import useAuthStore from '@/store/authStore';
+import useUIStore from '@/store/uiStore';
 import { Avatar } from '@/components/ui/avatar';
 
 const adminNavItems = [
-  { section: 'MENU', items: [
-    { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { to: '/admin/crm', icon: UserPlus, label: 'CRM' },
-    { to: '/admin/students', icon: Users, label: 'Students' },
-    { to: '/admin/batches', icon: BookOpen, label: 'Batches' },
-    { to: '/admin/faculty', icon: GraduationCap, label: 'Faculty' },
-  ]},
-  { section: 'GENERAL', items: [
-    { to: '/admin/attendance', icon: Calendar, label: 'Attendance' },
-    { to: '/admin/fees', icon: CreditCard, label: 'Fees' },
-    { to: '/admin/revenue', icon: ArrowUpRight, label: 'Revenue' },
-  ]},
+  { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/admin/crm', icon: UserPlus, label: 'CRM' },
+  { to: '/admin/students', icon: Users, label: 'Students' },
+  { to: '/admin/batches', icon: BookOpen, label: 'Batches' },
+  { to: '/admin/faculty', icon: GraduationCap, label: 'Faculty' },
+  { to: '/admin/attendance', icon: Calendar, label: 'Attendance' },
+  { to: '/admin/fees', icon: CreditCard, label: 'Fees' },
+  { to: '/admin/revenue', icon: ArrowUpRight, label: 'Revenue' },
 ];
 
+/* ── Sidebar – isolated, memoized, no location dependency ── */
+const Sidebar = memo(function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
+  return (
+    <motion.aside
+      animate={{ width: collapsed ? 80 : 260 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className={`
+        fixed lg:relative z-50 h-full bg-white flex flex-col rounded-2xl border border-border/10 shadow-sidebar
+        ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+        overflow-hidden
+      `}
+    >
+      {/* Logo */}
+      <div className={`h-[60px] flex items-center ${collapsed ? 'justify-center px-3' : 'px-4'} border-b border-border/10 shrink-0`}>
+        {!collapsed ? (
+          <div className="flex items-center gap-3 w-full">
+            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center shrink-0 shadow-sm">
+              <GraduationCap className="w-5 h-5 text-white" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-heading font-bold text-sm text-foreground leading-tight">Toptel</p>
+              <p className="text-[10px] text-muted-foreground/45 uppercase tracking-wider">Skill Academy</p>
+            </div>
+            <button
+              onClick={onMobileClose}
+              className="lg:hidden ml-auto p-1 rounded-lg hover:bg-muted/60 text-muted-foreground transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center shadow-sm">
+            <GraduationCap className="w-5 h-5 text-white" />
+          </div>
+        )}
+      </div>
+
+      {/* Navigation – uses NavLink isActive callback, no location dependency */}
+      <nav className="flex-1 py-5 px-2.5 overflow-y-auto scrollbar-none">
+        <div className="space-y-0.5">
+          {adminNavItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={onMobileClose}
+                className={({ isActive }) => `
+                  group flex items-center gap-3 ${collapsed ? 'justify-center px-2.5' : 'px-3'} py-2.5 rounded-xl text-sm
+                  transition-all duration-200 ease-apple
+                  ${isActive
+                    ? 'bg-primary text-white font-semibold shadow-sm'
+                    : 'text-muted-foreground/60 hover:bg-muted/40 hover:text-foreground font-medium'
+                  }
+                `}
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className={`${collapsed ? 'w-[22px] h-[22px]' : 'w-[18px] h-[18px]'} shrink-0 transition-all duration-200 ${isActive ? 'text-white' : 'text-muted-foreground/40 group-hover:text-foreground/60'}`} />
+                    {!collapsed && <span>{item.label}</span>}
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Bottom – Collapse only */}
+      <div className="border-t border-border/10 py-2.5 px-2.5 shrink-0">
+        <button
+          onClick={onToggle}
+          className="hidden lg:flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground/40 hover:bg-muted/40 hover:text-foreground transition-all duration-200 ease-apple"
+        >
+          <ChevronLeft className={`w-[18px] h-[18px] shrink-0 transition-transform duration-300 ease-apple ${collapsed ? 'rotate-180' : ''}`} />
+          {!collapsed && <span>Collapse</span>}
+        </button>
+      </div>
+    </motion.aside>
+  );
+});
+
 export default function AdminLayout() {
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useUIStore(s => s.adminSidebarCollapsed);
+  const toggleCollapsed = useUIStore(s => s.toggleAdminSidebar);
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
@@ -60,6 +141,8 @@ export default function AdminLayout() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const handleMobileClose = useCallback(() => setMobileOpen(false), []);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -72,8 +155,6 @@ export default function AdminLayout() {
       setSearchQuery('');
     }
   };
-
-  const sidebarWidth = collapsed ? 80 : 260;
 
   return (
     <div className="flex h-screen bg-[#f0f2f5] overflow-hidden p-3 gap-3">
@@ -90,101 +171,13 @@ export default function AdminLayout() {
         )}
       </AnimatePresence>
 
-      {/* ── SIDEBAR (floating panel with rounded corners) ── */}
-      <motion.aside
-        animate={{ width: sidebarWidth }}
-        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className={`
-          fixed lg:relative z-50 h-full bg-white flex flex-col rounded-2xl border border-border/10 shadow-sidebar
-          ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-        `}
-      >
-        {/* Logo */}
-        <div className={`h-[60px] flex items-center ${collapsed ? 'justify-center px-3' : 'px-4'} border-b border-border/10 shrink-0`}>
-          {!collapsed ? (
-            <div className="flex items-center gap-3 w-full">
-              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center shrink-0 shadow-sm">
-                <GraduationCap className="w-5 h-5 text-white" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-heading font-bold text-sm text-foreground leading-tight">Toptel</p>
-                <p className="text-[10px] text-muted-foreground/45 uppercase tracking-wider">Skill Academy</p>
-              </div>
-              <button
-                onClick={() => setMobileOpen(false)}
-                className="lg:hidden ml-auto p-1 rounded-lg hover:bg-muted/60 text-muted-foreground transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center shadow-sm">
-              <GraduationCap className="w-5 h-5 text-white" />
-            </div>
-          )}
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex-1 py-5 px-2.5 space-y-6 overflow-y-auto scrollbar-none">
-          {adminNavItems.map((group) => (
-            <div key={group.section}>
-              {!collapsed && (
-                <p className="text-[10px] font-semibold text-muted-foreground/35 uppercase tracking-[0.12em] px-3 mb-2">
-                  {group.section}
-                </p>
-              )}
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const isActive = location.pathname === item.to || location.pathname.startsWith(item.to + '/');
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      onClick={() => setMobileOpen(false)}
-                      className={`
-                        group flex items-center gap-3 ${collapsed ? 'justify-center px-2.5' : 'px-3'} py-2.5 rounded-xl text-sm
-                        transition-all duration-200 ease-apple
-                        ${isActive
-                          ? 'bg-primary text-white font-semibold shadow-sm'
-                          : 'text-muted-foreground/60 hover:bg-muted/40 hover:text-foreground font-medium'
-                        }
-                      `}
-                    >
-                      <item.icon className={`w-[18px] h-[18px] shrink-0 transition-colors duration-200 ${isActive ? 'text-white' : 'text-muted-foreground/40 group-hover:text-foreground/60'}`} />
-                      {!collapsed && <span>{item.label}</span>}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-
-        {/* Bottom section */}
-        <div className="border-t border-border/10 py-2.5 px-2.5 space-y-0.5 shrink-0">
-          <NavLink
-            to="/admin/settings"
-            className={`
-              group flex items-center gap-3 ${collapsed ? 'justify-center px-2.5' : 'px-3'} py-2.5 rounded-xl text-sm
-              transition-all duration-200 ease-apple
-              ${location.pathname === '/admin/settings'
-                ? 'bg-primary text-white font-semibold shadow-sm'
-                : 'text-muted-foreground/60 hover:bg-muted/40 hover:text-foreground font-medium'
-              }
-            `}
-          >
-            <Settings className={`w-[18px] h-[18px] shrink-0 ${location.pathname === '/admin/settings' ? 'text-white' : 'text-muted-foreground/40 group-hover:text-foreground/60'}`} />
-            {!collapsed && <span>Settings</span>}
-          </NavLink>
-          <button
-            onClick={() => setCollapsed(!collapsed)}
-            className="hidden lg:flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground/40 hover:bg-muted/40 hover:text-foreground transition-all duration-200 ease-apple"
-          >
-            <ChevronLeft className={`w-[18px] h-[18px] shrink-0 transition-transform duration-300 ease-apple ${collapsed ? 'rotate-180' : ''}`} />
-            {!collapsed && <span>Collapse</span>}
-          </button>
-        </div>
-      </motion.aside>
+      {/* Sidebar – memoized, won't re-render on route change */}
+      <Sidebar
+        collapsed={collapsed}
+        onToggle={toggleCollapsed}
+        mobileOpen={mobileOpen}
+        onMobileClose={handleMobileClose}
+      />
 
       {/* ── MAIN CONTENT ── */}
       <div className="flex-1 flex flex-col overflow-hidden min-w-0 bg-white rounded-2xl border border-border/10 shadow-sidebar">
@@ -247,8 +240,8 @@ export default function AdminLayout() {
                           <div key={n._id || i} className="flex items-start gap-3 p-4 hover:bg-muted/20 transition-colors border-b border-border/10 last:border-0">
                             <div className="w-8 h-8 rounded-lg bg-primary/8 flex items-center justify-center shrink-0">
                               {n.type === 'payment' ? <CreditCardIcon className="w-4 h-4 text-primary" /> :
-                               n.type === 'attendance' ? <CheckCircle className="w-4 h-4 text-green-600" /> :
-                               <Clock className="w-4 h-4 text-orange-500" />}
+                                n.type === 'attendance' ? <CheckCircle className="w-4 h-4 text-green-600" /> :
+                                  <Clock className="w-4 h-4 text-orange-500" />}
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="text-sm font-medium truncate">{n.title || 'Notification'}</p>
@@ -307,9 +300,19 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        {/* Page Content */}
+        {/* Page Content – only this re-renders on route change */}
         <main className="flex-1 overflow-y-auto p-6 bg-[#f0f2f5]">
-          <Outlet />
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
     </div>

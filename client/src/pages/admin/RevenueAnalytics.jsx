@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Button } from '@/components/ui/button';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -280,16 +281,14 @@ export default function RevenueAnalytics() {
               {/* Date Range Selector */}
               <div className="flex items-center gap-2">
                 <label className="text-xs text-muted-foreground">From:</label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={tempDateFrom}
                   onChange={e => setTempDateFrom(e.target.value)}
                   className="w-40 h-8 text-sm"
                   max={new Date().toISOString().split('T')[0]}
                 />
                 <label className="text-xs text-muted-foreground">To:</label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={tempDateTo}
                   onChange={e => setTempDateTo(e.target.value)}
                   className="w-40 h-8 text-sm"

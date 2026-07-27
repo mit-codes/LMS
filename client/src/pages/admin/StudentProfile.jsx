@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import toast from 'react-hot-toast';
 
@@ -239,7 +240,7 @@ export default function StudentProfile() {
                         </div>
                         <div>
                           <label className="text-xs text-muted-foreground">Date of Birth</label>
-                          <Input type="date" value={editForm.dob} onChange={e => setEditForm(p => ({ ...p, dob: e.target.value }))} />
+                          <DatePicker value={editForm.dob} onChange={e => setEditForm(p => ({ ...p, dob: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs text-muted-foreground">Gender</label>
