@@ -358,14 +358,15 @@ export default function FeeManagement() {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 8 }}
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal"
+                className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal max-h-[90vh] flex flex-col"
                 onClick={e => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between p-6 border-b border-border">
                   <h2 className="text-lg font-bold">{waiveType === 'full' ? 'Waive Installment' : 'Record Payment'}</h2>
                   <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors"><X className="w-5 h-5" /></button>
                 </div>
-                <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
+                <form onSubmit={handleRecordPayment} className="p-6 space-y-4 flex flex-col flex-1 overflow-hidden">
+                  <div className="flex-1 overflow-y-auto space-y-4 pr-1">
                   <div className="p-4 rounded-xl bg-surface">
                     <p className="text-sm font-medium">{selectedInstallment.studentId?.name || 'Student'}</p>
                     <p className="text-xs text-muted-foreground">Installment #{selectedInstallment.installmentNumber} • Due: {new Date(selectedInstallment.dueDate).toLocaleDateString()} • Expected: {formatCurrency(selectedInstallment.amount)}</p>
@@ -433,6 +434,7 @@ export default function FeeManagement() {
                     </>
                   )}
 
+                  </div>
                   <div className="flex justify-end gap-3 pt-4 border-t border-border">
                     <Button type="button" variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
                     <Button type="submit" disabled={recordPaymentMutation.isPending || waiveMutation.isPending} variant={waiveType === 'full' ? 'destructive' : 'default'}>

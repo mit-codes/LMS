@@ -463,7 +463,7 @@ const createStudent = asyncHandler(async (req, res) => {
     session.startTransaction();
 
     try {
-      newUser = await User.create([{
+      let newUser = await User.create([{
         name: studentName,
         email: email || `${newStudentId.toLowerCase()}@toptel.com`,
         password: defaultPassword,
@@ -472,7 +472,7 @@ const createStudent = asyncHandler(async (req, res) => {
 
       newUser = newUser[0];
 
-      newStudent = await Student.create([{
+      let newStudent = await Student.create([{
         studentId: newStudentId,
         admissionNumber: newAdmissionNo,
         userId: newUser._id,
@@ -488,7 +488,7 @@ const createStudent = asyncHandler(async (req, res) => {
 
       await User.findByIdAndUpdate(newUser._id, { studentRef: newStudent._id }, { session });
 
-      newFeeStructure = await FeeStructure.create([{
+      let newFeeStructure = await FeeStructure.create([{
         studentId: newStudent._id,
         courseId,
         totalFee,
@@ -515,7 +515,7 @@ const createStudent = asyncHandler(async (req, res) => {
       await Installment.insertMany(installmentDocs, { session });
 
       await Batch.findByIdAndUpdate(batchId, { $inc: { enrolledCount: 1 } }, { session });
-      batchIncremented = true;
+      let batchIncremented = true;
 
       console.log(`[ADMISSION] ${studentName} (${newStudentId}) - Email: ${newUser.email}`);
 

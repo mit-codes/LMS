@@ -417,7 +417,7 @@ export default function CRMInquiries() {
                   {/* Column body — scrollable */}
                   <div className="flex-1 flex flex-col gap-3 rounded-b-xl bg-muted/20 p-2 overflow-y-auto scrollbar-none min-h-[120px]">
                     {statusLeads.map((lead) => (
-                      <Link to={`/admin/crm/${lead._id}`} key={lead._id}>
+                      <Link to={lead.isConverted ? `/admin/students/${lead.convertedStudentId}` : `/admin/crm/${lead._id}`} key={lead._id}>
                         <Card hover className="cursor-pointer border border-border/40 shadow-sm hover:shadow-md transition-shadow">
                           <CardContent className="p-3">
                             <div className="flex items-center gap-2.5 mb-2">
