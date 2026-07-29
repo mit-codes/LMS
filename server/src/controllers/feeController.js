@@ -137,8 +137,8 @@ const recordPayment = asyncHandler(async (req, res) => {
     return errorResponse(res, "Installment not found", "NOT_FOUND", 404);
   }
 
-  if (installment.status === "Paid") {
-    return errorResponse(res, "This installment is already paid", "VALIDATION_ERROR", 400);
+  if (installment.status === "Paid" || installment.status === "Waived") {
+    return errorResponse(res, `This installment is already ${installment.status}`, "VALIDATION_ERROR", 400);
   }
 
   if (installment.studentId.toString() !== studentId) {

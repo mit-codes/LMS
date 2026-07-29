@@ -300,20 +300,34 @@ const getMyAttendance = asyncHandler(async (req, res) => {
     return {
       date: session.date,
       status: record ? record.status : "N/A",
+      topic: record?.topic || session.topic || null,
+      conceptId: record?.conceptId || session.conceptId || null,
     };
   });
 
-  const totalSessions = calendar.length;
-  const presentSessions = calendar.filter((c) => c.status === "Present" || c.status === "Late").length;
-  const percentage = totalSessions > 0 ? Math.round((presentSessions / totalSessions) * 100) : 0;
+  const total = calendar.length;
+  const present = calendar.filter((c) => c.status === "Present").length;
+  const absent = calendar.filter((c) => c.status === "Absent").length;
+  const late = calendar.filter((c) => c.status === "Late").length;
+  const percentage = total > 0 ? parseFloat(((present + late) / total * 100).toFixed(1)) : 0;
+
+  // Fetch batch schedule for "No Class" day highlighting in the calendar
+  let batchDays = [];
+  try {
+    const batch = await Batch.findById(student.batchId).select("days").lean();
+    if (batch && batch.days) {
+      batchDays = batch.days;
+    }
+  } catch (_) {
+    // Gracefully degrade to empty batchDays if batch not found
+  }
 
   return successResponse(res, "Attendance fetched successfully", {
     month,
     year,
     calendar,
-    totalSessions,
-    presentSessions,
-    percentage,
+    batchDays,
+    stats: { total, present, absent, late, percentage },
   });
 });
 
@@ -343,7 +357,7 @@ const getMyBatch = asyncHandler(async (req, res) => {
       path: "batchId",
       populate: { path: "facultyIds", select: "name email mobile photo courses skills" },
     })
-    .populate("courseId", "name description");
+    .populate("courseId", "name description duration concepts");
 
   if (!student) {
     return errorResponse(res, "Student not found", "NOT_FOUND", 404);
@@ -366,23 +380,21 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     return errorResponse(res, "Student not found", "NOT_FOUND", 404);
   }
 
-  const sessions = await Attendance.aggregate([
-    { $match: { batchId: student.batchId } },
-    { $unwind: "$records" },
-    { $match: { "records.studentId": student._id } },
-    {
-      $group: {
-        _id: null,
-        totalSessions: { $sum: 1 },
-        presentCount: {
-          $sum: { $cond: [{ $in: ["$records.status", ["Present", "Late"]] }, 1, 0] },
-        },
-      },
-    },
-  ]);
+  // Match attendance module's pattern: use find (not aggregate) for reliable ObjectId casting
+  const attendanceDocs = await Attendance.find({ batchId: student.batchId._id || student.batchId });
 
-  const stats = sessions[0] || { totalSessions: 0, presentCount: 0 };
-  const attendancePercentage = stats.totalSessions > 0 ? Math.round((stats.presentCount / stats.totalSessions) * 100) : 0;
+  let totalSessions = 0, presentCount = 0;
+  for (const doc of attendanceDocs) {
+    const record = doc.records.find(
+      (r) => r.studentId.toString() === student._id.toString()
+    );
+    if (record) {
+      totalSessions++;
+      if (record.status === "Present" || record.status === "Late") presentCount++;
+    }
+  }
+
+  const attendancePercentage = totalSessions > 0 ? Math.round((presentCount / totalSessions) * 100) : 0;
 
   const feeData = await FeeStructure.findOne({ studentId: student._id });
   const pendingFee = feeData ? feeData.amountPending : 0;

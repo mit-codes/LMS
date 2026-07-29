@@ -66,7 +66,10 @@ export default function FeeManagement() {
   });
 
   const waiveMutation = useMutation({
-    mutationFn: (installmentId) => api.patch(`/fees/installment/${installmentId}/waive`),
+    mutationFn: ({ installmentId, waiveAmount } = {}) => {
+      const url = `/fees/installment/${installmentId}/waive`;
+      return waiveAmount ? api.patch(url, { waiveAmount }) : api.patch(url);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pending-fees'] });
       queryClient.invalidateQueries({ queryKey: ['overdue-fees'] });
@@ -75,6 +78,8 @@ export default function FeeManagement() {
       toast.success('Installment waived successfully');
       setShowPaymentModal(false);
       setSelectedInstallment(null);
+      setWaiveType('none');
+      setWaiveAmountInput('');
       setPaymentData({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -136,7 +141,7 @@ export default function FeeManagement() {
 
     // Full waive
     if (waiveType === 'full') {
-      waiveMutation.mutate(selectedInstallment._id);
+      waiveMutation.mutate({ installmentId: selectedInstallment._id });
       return;
     }
 
@@ -147,21 +152,24 @@ export default function FeeManagement() {
         toast.error('Enter a valid waive amount less than installment amount');
         return;
       }
-      waiveMutation.mutate(selectedInstallment._id, {
-        onSuccess: () => {
-          // After waive, record payment for remaining
-          const remaining = selectedInstallment.amount - wAmt;
-          recordPaymentMutation.mutate({
-            studentId: selectedInstallment.studentId?._id,
-            installmentId: selectedInstallment._id,
-            amount: remaining,
-            paymentDate: paymentData.paymentDate,
-            paymentMode: paymentData.paymentMode,
-            referenceNo: paymentData.referenceNo || undefined,
-            notes: paymentData.notes || undefined,
-          });
+      waiveMutation.mutate(
+        { installmentId: selectedInstallment._id, waiveAmount: wAmt },
+        {
+          onSuccess: () => {
+            // After waive, record payment for remaining
+            const remaining = selectedInstallment.amount - wAmt;
+            recordPaymentMutation.mutate({
+              studentId: selectedInstallment.studentId?._id,
+              installmentId: selectedInstallment._id,
+              amount: remaining,
+              paymentDate: paymentData.paymentDate,
+              paymentMode: paymentData.paymentMode,
+              referenceNo: paymentData.referenceNo || undefined,
+              notes: paymentData.notes || undefined,
+            });
+          }
         }
-      });
+      );
       return;
     }
 

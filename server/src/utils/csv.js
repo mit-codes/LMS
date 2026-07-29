@@ -55,6 +55,10 @@ export const parseCsv = (csvString) => {
 };
 
 export const parseCsvToObjects = (csvString) => {
+  // Strip UTF-8 BOM (\uFEFF) that Excel adds to CSV files
+  if (csvString.charCodeAt(0) === 0xFEFF) {
+    csvString = csvString.slice(1);
+  }
   const rows = parseCsv(csvString);
   if (rows.length === 0) return [];
 

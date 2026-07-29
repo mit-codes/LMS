@@ -36,6 +36,7 @@ export default function StudentAttendance() {
   const concepts = course?.concepts || [];
 
   const calendar = attendance?.calendar || [];
+  const batchDays = attendance?.batchDays || [];
   const stats = attendance?.stats || {};
 
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -52,6 +53,28 @@ export default function StudentAttendance() {
 
   const daysInMonth = new Date(year, month, 0).getDate();
   const firstDay = new Date(year, month - 1, 1).getDay();
+
+  // Build a lookup of dates that have attendance records
+  const dateHasRecord = {};
+  calendar.forEach(c => {
+    const d = new Date(c.date);
+    const key = `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+    dateHasRecord[key] = true;
+  });
+
+  // day-of-week name map
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const isBatchDay = (dow) => batchDays.includes(dayNames[dow]);
+
+  // Days that are batch schedule days but have no attendance → "No Class"
+  const noClassDays = new Set();
+  for (let day = 1; day <= daysInMonth; day++) {
+    const d = new Date(year, month - 1, day);
+    const key = `${year}-${month}-${day}`;
+    if (isBatchDay(d.getDay()) && !dateHasRecord[key]) {
+      noClassDays.add(day);
+    }
+  }
 
   return (
     <motion.div
@@ -187,7 +210,8 @@ export default function StudentAttendance() {
                   const d = new Date(c.date);
                   return d.getDate() === day && d.getMonth() + 1 === month && d.getFullYear() === year;
                 });
-                const status = record?.status || 'N/A';
+                const isNoClass = !record && noClassDays.has(day);
+                const status = record?.status || (isNoClass ? 'No Class' : 'N/A');
                 const config = statusConfig[status] || statusConfig['N/A'];
 
                 return (
@@ -202,12 +226,9 @@ export default function StudentAttendance() {
                     <p className="font-medium">{day}</p>
                     {record && (
                       <div>
-                        <p className="text-[10px] mt-0.5">{status}</p>
-                        {record.topic && (
-                          <p className="text-[9px] mt-0.5 text-muted-foreground flex items-center justify-center gap-1">
-                            <BookOpen className="w-2.5 h-2.5" /> {record.topic}
-                          </p>
-                        )}
+                        <p className="text-[10px] mt-0.5">
+                          {record.topic || status}
+                        </p>
                       </div>
                     )}
                   </div>

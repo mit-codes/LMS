@@ -50,7 +50,7 @@ export default function StudentFees() {
 
       {/* Fee Summary */}
       {feeStructure && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <Card>
             <CardContent className="p-5">
               <p className="text-xs text-muted-foreground mb-1">Total Fee</p>
@@ -75,6 +75,14 @@ export default function StudentFees() {
               <p className="text-xl font-bold text-yellow-600">{formatCurrency(feeStructure.amountPending)}</p>
             </CardContent>
           </Card>
+          {(feeStructure.discount > 0) && (
+            <Card>
+              <CardContent className="p-5">
+                <p className="text-xs text-muted-foreground mb-1">Discount</p>
+                <p className="text-xl font-bold text-blue-600">{formatCurrency(feeStructure.discount)}</p>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 
