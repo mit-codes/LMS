@@ -6,6 +6,7 @@ import dotenv  from 'dotenv';
 import helmet  from 'helmet';
 import mongoSanitize  from 'express-mongo-sanitize';
 import hpp  from 'hpp';
+
 import rateLimit  from 'express-rate-limit';
 import mongoose  from 'mongoose';
 
@@ -46,22 +47,12 @@ app.use(hpp({
   whitelist: ['status', 'source', 'courseInterested', 'mode', 'days', 'role'],
 }));
 
+// --- Rate Limiting (applied selectively, NOT globally) ---
+
 const isTestEnv = process.env.NODE_ENV === 'test';
 
 if (!isTestEnv) {
-  const globalLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      success: false,
-      message: 'Too many requests from this IP, please try again after 15 minutes',
-      error: 'RATE_LIMIT_EXCEEDED',
-    },
-  });
-  app.use(globalLimiter);
-
+  // Auth routes: strict limit to prevent brute-force
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 15,
@@ -77,6 +68,22 @@ if (!isTestEnv) {
   app.use('/api/auth/forgot-password', authLimiter);
   app.use('/api/auth/change-password', authLimiter);
   app.use('/api/auth/reset-password', authLimiter);
+
+  // Student self-service routes: moderate limit
+  const studentLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: 'Too many requests, please try again after 15 minutes',
+      error: 'RATE_LIMIT_EXCEEDED',
+    },
+  });
+  app.use('/api/students/my', studentLimiter);
+  app.use('/api/attendance/student', studentLimiter);
+  app.use('/api/fees/student', studentLimiter);
 }
 
 app.use(morgan("dev"));
