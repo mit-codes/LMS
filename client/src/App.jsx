@@ -19,6 +19,7 @@ import BatchDetail from '@/pages/admin/BatchDetail';
 import FacultyDirectory from '@/pages/admin/FacultyDirectory';
 import AttendanceBoard from '@/pages/admin/AttendanceBoard';
 import FeeManagement from '@/pages/admin/FeeManagement';
+import ExpenseManagement from '@/pages/admin/ExpenseManagement';
 import RevenueAnalytics from '@/pages/admin/RevenueAnalytics';
 import AdminSettings from '@/pages/admin/Settings';
 
@@ -63,6 +64,7 @@ function AnimatedRoutes() {
           <Route path="faculty" element={<FacultyDirectory />} />
           <Route path="attendance" element={<AttendanceBoard />} />
           <Route path="fees" element={<FeeManagement />} />
+          <Route path="expenses" element={<ExpenseManagement />} />
           <Route path="revenue" element={<RevenueAnalytics />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>

@@ -534,12 +534,87 @@ const waiveInstallment = asyncHandler(async (req, res) => {
   }
 });
 
+const extendInstallmentDueDate = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { newDueDate, reason } = req.body;
+
+  if (!newDueDate) {
+    return errorResponse(res, "New due date is required", "VALIDATION_ERROR", 400);
+  }
+
+  const extendedDate = new Date(newDueDate);
+  if (isNaN(extendedDate.getTime())) {
+    return errorResponse(res, "Invalid date format", "VALIDATION_ERROR", 400);
+  }
+
+  const now = new Date();
+  // Ensure time part is end-of-day or keep exact date
+  if (extendedDate <= now) {
+    return errorResponse(res, "New due date must be in the future", "VALIDATION_ERROR", 400);
+  }
+
+  const installment = await Installment.findById(id);
+  if (!installment) {
+    return errorResponse(res, "Installment not found", "NOT_FOUND", 404);
+  }
+
+  if (installment.status === "Paid" || installment.status === "Waived") {
+    return errorResponse(res, `Cannot extend due date for an installment that is already ${installment.status}`, "VALIDATION_ERROR", 400);
+  }
+
+  // Set originalDueDate on first extension
+  if (!installment.originalDueDate) {
+    installment.originalDueDate = installment.dueDate;
+  }
+
+  installment.dueDate = extendedDate;
+  installment.isExtended = true;
+  installment.extendedAt = now;
+  installment.extensionReason = reason || "";
+  installment.extendedBy = req.user?.name || "Admin";
+
+  // If it was overdue, reset status to Pending since new date is in the future
+  if (installment.status === "Overdue") {
+    installment.status = "Pending";
+  }
+
+  await installment.save();
+
+  // Populate student details to send notification
+  const student = await Student.findById(installment.studentId).select("userId name studentId");
+
+  const formattedDate = extendedDate.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  if (student?.userId) {
+    notifyStudent(student.userId, {
+      title: "Fee Due Date Extended",
+      message: `Your due date for Installment #${installment.installmentNumber} (₹${installment.amount}) has been extended to ${formattedDate}.${reason ? ` Reason: ${reason}` : ""}`,
+      type: "fee",
+      link: "/student/fees",
+    }).catch((err) => console.error("[NOTIFICATION ERROR] Extension student notification failed:", err.message));
+  }
+
+  notifyAdmins({
+    title: "Fee Due Date Extended",
+    message: `Due date for ${student?.name || "Student"} (Installment #${installment.installmentNumber}) extended to ${formattedDate}`,
+    type: "fee",
+    link: `/admin/fees?search=${encodeURIComponent(student?.name || "")}`,
+  }).catch((err) => console.error("[NOTIFICATION ERROR] Extension admin notification failed:", err.message));
+
+  return successResponse(res, "Fee due date extended successfully", { installment });
+});
+
 export {
   getStudentFees,
   getPendingFees,
   getOverdueFees,
   recordPayment,
   waiveInstallment,
+  extendInstallmentDueDate,
   downloadReceipt,
   getRevenueStats,
   getRevenueDetailed,

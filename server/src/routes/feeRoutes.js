@@ -6,6 +6,7 @@ import {
   getOverdueFees,
   recordPayment,
   waiveInstallment,
+  extendInstallmentDueDate,
   downloadReceipt,
   getRevenueStats,
   getRevenueDetailed,
@@ -13,7 +14,7 @@ import {
 import { protect }  from '../middleware/authMiddleware.js';
 import { allowOnly }  from '../middleware/roleMiddleware.js';
 import validate from '../middleware/validationMiddleware.js';
-import { paymentSchema }  from '../validations/feeValidation.js';
+import { paymentSchema, extendDueDateSchema }  from '../validations/feeValidation.js';
 
 const forceOwnStudentId = (req, res, next) => {
   if (req.user.role === 'student') {
@@ -31,6 +32,7 @@ router.get("/pending", allowOnly("admin"), getPendingFees);
 router.get("/overdue", allowOnly("admin"), getOverdueFees);
 router.post("/payment", allowOnly("admin"), validate(paymentSchema), recordPayment);
 router.patch("/installment/:id/waive", allowOnly("admin"), waiveInstallment);
+router.patch("/installment/:id/extend", allowOnly("admin"), validate(extendDueDateSchema), extendInstallmentDueDate);
 router.get("/revenue", allowOnly("admin"), getRevenueStats);
 router.get("/revenue/detailed", allowOnly("admin"), getRevenueDetailed);
 

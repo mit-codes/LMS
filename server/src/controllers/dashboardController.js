@@ -5,6 +5,7 @@ import Batch  from '../models/Batch.js';
 import Payment  from '../models/Payment.js';
 import Installment  from '../models/Installment.js';
 import Attendance  from '../models/Attendance.js';
+import Expense from '../models/Expense.js';
 import { successResponse }  from '../utils/apiResponse.js';
 
 const getDashboardStats = asyncHandler(async (req, res) => {
@@ -23,6 +24,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     activeStudents,
     activeBatches,
     revenueThisMonth,
+    expensesThisMonth,
     pendingFeesTotal,
     overdueFeesTotal,
   ] = await Promise.all([
@@ -44,6 +46,10 @@ const getDashboardStats = asyncHandler(async (req, res) => {
       { $match: { paymentDate: { $gte: startOfMonth } } },
       { $group: { _id: null, total: { $sum: "$amount" } } },
     ]),
+    Expense.aggregate([
+      { $match: { expenseDate: { $gte: startOfMonth } } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
     Installment.aggregate([
       { $match: { status: "Pending" } },
       { $group: { _id: null, total: { $sum: "$amount" } } },
@@ -55,6 +61,9 @@ const getDashboardStats = asyncHandler(async (req, res) => {
   ]);
 
   const conversionRate = totalLeads > 0 ? ((convertedLeads / totalLeads) * 100).toFixed(1) : 0;
+  const monthRev = revenueThisMonth[0]?.total || 0;
+  const monthExp = expensesThisMonth[0]?.total || 0;
+  const netIncome = monthRev - monthExp;
 
   return successResponse(res, "Dashboard stats fetched", {
     leads: {
@@ -75,7 +84,13 @@ const getDashboardStats = asyncHandler(async (req, res) => {
       active: activeBatches,
     },
     revenue: {
-      thisMonth: revenueThisMonth[0]?.total || 0,
+      thisMonth: monthRev,
+    },
+    expenses: {
+      thisMonth: monthExp,
+    },
+    netIncome: {
+      thisMonth: netIncome,
     },
     fees: {
       pendingTotal: pendingFeesTotal[0]?.total || 0,
@@ -251,6 +266,103 @@ const getEnrollmentTrends = asyncHandler(async (req, res) => {
   return successResponse(res, "Enrollment trends fetched", chartData);
 });
 
+const getExtendedFeeStudents = asyncHandler(async (req, res) => {
+  const extendedInstallments = await Installment.find({
+    isExtended: true,
+    status: { $in: ["Pending", "Overdue"] },
+  })
+    .populate({
+      path: "studentId",
+      select: "name studentId mobile batchId courseId",
+      populate: [
+        { path: "courseId", select: "name" },
+        { path: "batchId", select: "name" },
+      ],
+    })
+    .sort({ extendedAt: -1, dueDate: 1 })
+    .limit(10);
+
+  const formattedData = extendedInstallments.map((inst) => ({
+    _id: inst._id,
+    installmentNumber: inst.installmentNumber,
+    amount: inst.amount,
+    dueDate: inst.dueDate,
+    originalDueDate: inst.originalDueDate,
+    extendedAt: inst.extendedAt,
+    extensionReason: inst.extensionReason,
+    extendedBy: inst.extendedBy,
+    status: inst.status,
+    student: inst.studentId
+      ? {
+          _id: inst.studentId._id,
+          name: inst.studentId.name,
+          studentId: inst.studentId.studentId,
+          mobile: inst.studentId.mobile,
+          courseName: inst.studentId.courseId?.name || "N/A",
+          batchName: inst.studentId.batchId?.name || "N/A",
+        }
+      : null,
+  }));
+
+  return successResponse(res, "Extended fee students fetched", formattedData);
+});
+
+const getThisWeekInstallments = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const distanceToMonday = (dayOfWeek + 6) % 7;
+  const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - distanceToMonday);
+  startOfWeek.setHours(0, 0, 0, 0);
+
+  const endOfWeek = new Date(startOfWeek);
+  endOfWeek.setDate(endOfWeek.getDate() + 6);
+  endOfWeek.setHours(23, 59, 59, 999);
+
+  const installments = await Installment.find({
+    dueDate: { $gte: startOfWeek, $lte: endOfWeek },
+  })
+    .populate({
+      path: "studentId",
+      select: "name studentId mobile batchId courseId",
+      populate: [
+        { path: "courseId", select: "name" },
+        { path: "batchId", select: "name" },
+      ],
+    })
+    .sort({ dueDate: 1 })
+    .limit(15);
+
+  const formatted = installments.map((inst) => ({
+    _id: inst._id,
+    installmentNumber: inst.installmentNumber,
+    amount: inst.amount,
+    dueDate: inst.dueDate,
+    isExtended: inst.isExtended,
+    originalDueDate: inst.originalDueDate,
+    extensionReason: inst.extensionReason,
+    status: inst.status,
+    paidAt: inst.paidAt,
+    paidAmount: inst.paidAmount,
+    student: inst.studentId
+      ? {
+          _id: inst.studentId._id,
+          name: inst.studentId.name,
+          studentId: inst.studentId.studentId,
+          mobile: inst.studentId.mobile,
+          courseName: inst.studentId.courseId?.name || "N/A",
+          batchName: inst.studentId.batchId?.name || "N/A",
+        }
+      : null,
+  }));
+
+  return successResponse(res, "This week installments fetched", {
+    startOfWeek,
+    endOfWeek,
+    count: formatted.length,
+    installments: formatted,
+  });
+});
+
 export {
   getDashboardStats,
   getRevenueChart,
@@ -259,4 +371,6 @@ export {
   getTodayFollowUpList,
   getUpcomingDemos,
   getEnrollmentTrends,
+  getExtendedFeeStudents,
+  getThisWeekInstallments,
 };

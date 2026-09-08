@@ -10,6 +10,11 @@ const installmentSchema = new mongoose.Schema(
     status: { type: String, enum: ["Pending", "Paid", "Overdue", "Waived"], default: "Pending" },
     paidAt: { type: Date },
     paidAmount: { type: Number },
+    isExtended: { type: Boolean, default: false },
+    originalDueDate: { type: Date },
+    extendedAt: { type: Date },
+    extensionReason: { type: String, trim: true },
+    extendedBy: { type: String },
   },
   { timestamps: true }
 );
@@ -18,5 +23,6 @@ installmentSchema.index({ studentId: 1 });
 installmentSchema.index({ status: 1 });
 installmentSchema.index({ dueDate: 1 });
 installmentSchema.index({ feeStructureId: 1 });
+installmentSchema.index({ isExtended: 1 });
 
 export default mongoose.model("Installment", installmentSchema);

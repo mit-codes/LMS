@@ -27,6 +27,11 @@ export default function FeeManagement() {
   const [waiveType, setWaiveType] = useState('none'); // 'none' | 'full' | 'partly'
   const [waiveAmountInput, setWaiveAmountInput] = useState('');
 
+  // Extend due date state
+  const [showExtendModal, setShowExtendModal] = useState(false);
+  const [selectedExtendInstallment, setSelectedExtendInstallment] = useState(null);
+  const [extendData, setExtendData] = useState({ newDueDate: '', reason: '' });
+
   // Search state
   const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -56,6 +61,7 @@ export default function FeeManagement() {
       queryClient.invalidateQueries({ queryKey: ['pending-fees'] });
       queryClient.invalidateQueries({ queryKey: ['overdue-fees'] });
       queryClient.invalidateQueries({ queryKey: ['revenue-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['extended-fee-students'] });
       queryClient.invalidateQueries({ queryKey: ['student-fees'] });
       toast.success('Payment recorded successfully');
       setShowPaymentModal(false);
@@ -74,6 +80,7 @@ export default function FeeManagement() {
       queryClient.invalidateQueries({ queryKey: ['pending-fees'] });
       queryClient.invalidateQueries({ queryKey: ['overdue-fees'] });
       queryClient.invalidateQueries({ queryKey: ['revenue-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['extended-fee-students'] });
       queryClient.invalidateQueries({ queryKey: ['student-fees'] });
       toast.success('Installment waived successfully');
       setShowPaymentModal(false);
@@ -81,6 +88,23 @@ export default function FeeManagement() {
       setWaiveType('none');
       setWaiveAmountInput('');
       setPaymentData({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const extendDueDateMutation = useMutation({
+    mutationFn: ({ installmentId, newDueDate, reason }) =>
+      api.patch(`/fees/installment/${installmentId}/extend`, { newDueDate, reason }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pending-fees'] });
+      queryClient.invalidateQueries({ queryKey: ['overdue-fees'] });
+      queryClient.invalidateQueries({ queryKey: ['revenue-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['extended-fee-students'] });
+      queryClient.invalidateQueries({ queryKey: ['student-fees'] });
+      toast.success('Fee due date extended successfully');
+      setShowExtendModal(false);
+      setSelectedExtendInstallment(null);
+      setExtendData({ newDueDate: '', reason: '' });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -119,13 +143,13 @@ export default function FeeManagement() {
   })();
 
   useEffect(() => {
-    if (showPaymentModal) {
+    if (showPaymentModal || showExtendModal) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
     }
     return () => { document.body.style.overflow = ''; };
-  }, [showPaymentModal]);
+  }, [showPaymentModal, showExtendModal]);
 
   const openPaymentModal = (inst) => {
     setSelectedInstallment(inst);
@@ -133,6 +157,30 @@ export default function FeeManagement() {
     setWaiveType('none');
     setWaiveAmountInput('');
     setShowPaymentModal(true);
+  };
+
+  const openExtendModal = (inst) => {
+    setSelectedExtendInstallment(inst);
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + 7);
+    setExtendData({
+      newDueDate: futureDate.toISOString().split('T')[0],
+      reason: inst.extensionReason || '',
+    });
+    setShowExtendModal(true);
+  };
+
+  const handleExtendDueDate = (e) => {
+    e.preventDefault();
+    if (!selectedExtendInstallment || !extendData.newDueDate) {
+      toast.error('Please select a valid future due date');
+      return;
+    }
+    extendDueDateMutation.mutate({
+      installmentId: selectedExtendInstallment._id,
+      newDueDate: extendData.newDueDate,
+      reason: extendData.reason,
+    });
   };
 
   const handleRecordPayment = (e) => {
@@ -314,20 +362,40 @@ export default function FeeManagement() {
                         </td>
                         <td className="p-4 text-sm">#{inst.installmentNumber}</td>
                         <td className="p-4 text-sm font-semibold">{formatCurrency(inst.amount)}</td>
-                        <td className="p-4 text-sm">{new Date(inst.dueDate).toLocaleDateString()}</td>
+                        <td className="p-4 text-sm">
+                          <div>{new Date(inst.dueDate).toLocaleDateString()}</div>
+                          {inst.isExtended && (
+                            <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400 block mt-0.5">
+                              Extended (Orig: {inst.originalDueDate ? new Date(inst.originalDueDate).toLocaleDateString() : 'N/A'})
+                            </span>
+                          )}
+                        </td>
                         {activeTab === 'overdue' && (
                           <td className="p-4 text-sm text-red-600 font-medium">
                             {inst.daysOverdue ? `${inst.daysOverdue} days` : 'Overdue'}
                           </td>
                         )}
                         <td className="p-4">
-                          <Badge variant={activeTab === 'overdue' ? 'destructive' : 'warning'}>{inst.status}</Badge>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Badge variant={inst.status === 'Overdue' ? 'destructive' : 'warning'}>{inst.status}</Badge>
+                            {inst.isExtended && (
+                              <Badge variant="outline" className="border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300 text-[10px]">
+                                Extended
+                              </Badge>
+                            )}
+                          </div>
                         </td>
                         <td className="p-4 text-right">
-                          <Button size="sm" onClick={() => openPaymentModal(inst)}>
-                            <IndianRupee className="w-4 h-4 mr-1" />
-                            Record Payment
-                          </Button>
+                          <div className="flex items-center justify-end gap-2">
+                            <Button size="sm" variant="outline" onClick={() => openExtendModal(inst)} className="border-amber-200 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:border-amber-900/50 dark:text-amber-400">
+                              <Calendar className="w-3.5 h-3.5 mr-1" />
+                              Extend Date
+                            </Button>
+                            <Button size="sm" onClick={() => openPaymentModal(inst)}>
+                              <IndianRupee className="w-3.5 h-3.5 mr-1" />
+                              Record Payment
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -452,6 +520,82 @@ export default function FeeManagement() {
                       {waiveType === 'full'
                         ? (waiveMutation.isPending ? 'Waiving...' : 'Waive Installment')
                         : (recordPaymentMutation.isPending ? 'Recording...' : 'Confirm Payment')}
+                    </Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
+      {/* Extend Due Date Modal */}
+      {createPortal(
+        <AnimatePresence>
+          {showExtendModal && selectedExtendInstallment && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => setShowExtendModal(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="bg-white rounded-2xl w-full max-w-md mx-4 shadow-modal flex flex-col"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between p-6 border-b border-border">
+                  <h2 className="text-lg font-bold flex items-center gap-2">
+                    <Calendar className="w-5 h-5 text-amber-600" />
+                    Extend Fee Due Date
+                  </h2>
+                  <button onClick={() => setShowExtendModal(false)} className="p-2 rounded-lg hover:bg-muted transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <form onSubmit={handleExtendDueDate} className="p-6 space-y-4">
+                  <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/40">
+                    <p className="text-sm font-semibold text-foreground">{selectedExtendInstallment.studentId?.name || 'Student'}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Installment #{selectedExtendInstallment.installmentNumber} • Current Due: <span className="font-medium text-foreground">{new Date(selectedExtendInstallment.dueDate).toLocaleDateString()}</span> • Amount: <span className="font-medium text-foreground">{formatCurrency(selectedExtendInstallment.amount)}</span>
+                    </p>
+                    {selectedExtendInstallment.originalDueDate && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">
+                        Originally Due: {new Date(selectedExtendInstallment.originalDueDate).toLocaleDateString()}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium text-foreground block mb-1">New Extended Due Date *</label>
+                    <DatePicker
+                      value={extendData.newDueDate}
+                      onChange={e => setExtendData(p => ({ ...p, newDueDate: e.target.value }))}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium text-foreground block mb-1">Reason / Admin Note</label>
+                    <Textarea
+                      value={extendData.reason}
+                      onChange={e => setExtendData(p => ({ ...p, reason: e.target.value }))}
+                      rows={3}
+                      placeholder="e.g. Student requested 10 days extension due to personal emergency"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                    <Button type="button" variant="outline" onClick={() => setShowExtendModal(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={extendDueDateMutation.isPending} className="bg-amber-600 hover:bg-amber-700 text-white">
+                      {extendDueDateMutation.isPending ? 'Extending...' : 'Confirm Extension'}
                     </Button>
                   </div>
                 </form>

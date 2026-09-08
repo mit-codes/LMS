@@ -8,6 +8,8 @@ import {
   getTodayFollowUpList,
   getUpcomingDemos,
   getEnrollmentTrends,
+  getExtendedFeeStudents,
+  getThisWeekInstallments,
 }  from '../controllers/dashboardController.js';
 import { protect }  from '../middleware/authMiddleware.js';
 import { allowOnly }  from '../middleware/roleMiddleware.js';
@@ -21,5 +23,7 @@ router.get("/course-enrollment", getCourseEnrollmentBreakdown);
 router.get("/today-followups", getTodayFollowUpList);
 router.get("/upcoming-demos", getUpcomingDemos);
 router.get("/enrollment-trends", getEnrollmentTrends);
+router.get("/extended-fee-students", getExtendedFeeStudents);
+router.get("/this-week-installments", getThisWeekInstallments);
 
 export default router;

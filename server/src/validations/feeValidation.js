@@ -12,6 +12,12 @@ const paymentSchema = z.object({
   notes: z.string().optional(),
 });
 
+const extendDueDateSchema = z.object({
+  newDueDate: z.string().min(1, "New due date is required"),
+  reason: z.string().optional(),
+});
+
 export {
   paymentSchema,
+  extendDueDateSchema,
 };

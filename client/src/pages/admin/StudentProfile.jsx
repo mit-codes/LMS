@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Edit, MapPin, GraduationCap, Users, X, Save, Calendar, FileText, Clock, IndianRupee, CheckCircle, AlertCircle, BookOpen } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Edit, MapPin, GraduationCap, Users, X, Save, Calendar, FileText, Clock, IndianRupee, CheckCircle, AlertCircle, BookOpen, Upload, ExternalLink, Trash2, Loader2, XCircle } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 
 const statusColors = {
@@ -18,6 +21,16 @@ const statusColors = {
   Completed: 'info',
   Dropped: 'destructive',
 };
+
+const DOC_TYPES = ['Aadhaar Card', 'PAN Card', 'Photo', 'Marksheet', 'Certificate', 'Other'];
+const MAX_DOCS = 5;
+const MAX_DOC_SIZE = 5 * 1024 * 1024;
+
+function docFileName(doc) {
+  if (doc?.originalName) return doc.originalName;
+  if (doc?.url) return decodeURIComponent(doc.url.split('/').pop().split('?')[0]);
+  return 'Document';
+}
 
 function formatCurrency(amount) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
@@ -89,6 +102,81 @@ export default function StudentProfile() {
     },
     onError: (err) => toast.error(err.message),
   });
+
+  const [docType, setDocType] = useState('');
+  const [confirmDeleteDoc, setConfirmDeleteDoc] = useState(null);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const uploadDocMutation = useMutation({
+    mutationFn: (formData) => api.post(`/students/${id}/documents`, formData),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['student', id] });
+      toast.success('Document uploaded successfully');
+      closeUploadModal();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteDocMutation = useMutation({
+    mutationFn: (docId) => api.delete(`/students/${id}/documents/${docId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['student', id] });
+      toast.success('Document deleted');
+      setConfirmDeleteDoc(null);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const closeUploadModal = () => {
+    setShowUploadModal(false);
+    setSelectedFile(null);
+    setDocType('');
+    setDragOver(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const selectFile = (file) => {
+    if (!file) return;
+    if (file.size > MAX_DOC_SIZE) {
+      toast.error('File size must be under 5MB');
+      return;
+    }
+    if (!['.pdf', '.png', '.jpg', '.jpeg'].some((ext) => file.name.toLowerCase().endsWith(ext))) {
+      toast.error('Only PDF, PNG, JPG files are allowed');
+      return;
+    }
+    setSelectedFile(file);
+  };
+
+  const handleFileChange = (e) => {
+    selectFile(e.target.files?.[0]);
+    e.target.value = '';
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    selectFile(e.dataTransfer.files?.[0]);
+  };
+
+  const handleUpload = (e) => {
+    e.preventDefault();
+    if (!docType) {
+      toast.error('Select a document type first');
+      return;
+    }
+    if (!selectedFile) {
+      toast.error('Select a file first');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('document', selectedFile);
+    formData.append('docType', docType);
+    uploadDocMutation.mutate(formData);
+  };
 
   const startEditing = () => {
     setEditForm({
@@ -466,31 +554,134 @@ export default function StudentProfile() {
                 )}
               </div>
             )}
+            {/* Active Extensions Banner & Next Installment Alert */}
+            {(() => {
+              const extendedList = student.installments?.filter(i => i.isExtended) || [];
+              const nextPending = student.installments?.find(i => i.status === 'Pending' || i.status === 'Overdue');
+              return (
+                <>
+                  {extendedList.length > 0 && (
+                    <div className="mb-6 p-4 rounded-xl bg-amber-50/80 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/50 space-y-2">
+                      <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold text-sm">
+                        <Clock className="w-4 h-4 text-amber-600" />
+                        Fee Extension History ({extendedList.length} Installment{extendedList.length > 1 ? 's' : ''} Expanded)
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
+                        {extendedList.map(ext => (
+                          <div key={ext._id} className="p-3 rounded-lg bg-white/80 dark:bg-black/40 border border-amber-200/60 dark:border-amber-900/30 text-xs space-y-1">
+                            <div className="flex items-center justify-between font-medium text-foreground">
+                              <span>Installment #{ext.installmentNumber} ({formatCurrency(ext.amount)})</span>
+                              <Badge variant="outline" className="border-amber-300 text-amber-700 bg-amber-50 text-[10px]">
+                                Extended
+                              </Badge>
+                            </div>
+                            <p className="text-muted-foreground">
+                              Original Due: <span className="line-through">{ext.originalDueDate ? new Date(ext.originalDueDate).toLocaleDateString() : 'N/A'}</span> ➔ <span className="font-semibold text-amber-700 dark:text-amber-400">New Due: {new Date(ext.dueDate).toLocaleDateString()}</span>
+                            </p>
+                            {ext.extensionReason && (
+                              <p className="text-muted-foreground/80 italic">Reason: "{ext.extensionReason}"</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Next Installment Focus Box */}
+                  {nextPending && (
+                    <div className="mb-6 p-4 rounded-xl bg-surface border border-border/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Next Upcoming Installment</span>
+                          {nextPending.isExtended ? (
+                            <Badge variant="outline" className="border-amber-400 text-amber-700 bg-amber-50 text-[10px]">
+                              Extended Time Granted
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-[10px]">Standard Schedule</Badge>
+                          )}
+                        </div>
+                        <p className="text-lg font-bold text-foreground mt-1">
+                          Installment #{nextPending.installmentNumber} — {formatCurrency(nextPending.amount)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Target Due Date: <span className="font-semibold text-foreground">{new Date(nextPending.dueDate).toLocaleDateString()}</span>
+                          {nextPending.isExtended && nextPending.originalDueDate && (
+                            <span className="ml-2 text-amber-600 dark:text-amber-400">(Originally due: {new Date(nextPending.originalDueDate).toLocaleDateString()})</span>
+                          )}
+                        </p>
+                      </div>
+                      <Badge variant={nextPending.status === 'Overdue' ? 'destructive' : nextPending.isExtended ? 'warning' : 'outline'} className="text-xs px-3 py-1">
+                        {nextPending.status === 'Overdue' ? 'Overdue' : nextPending.isExtended ? 'Extended & Pending' : 'Pending'}
+                      </Badge>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+
             {student.installments?.length > 0 ? (
               <Card>
                 <CardHeader>
-                  <CardTitle>Fee Installments</CardTitle>
+                  <CardTitle className="text-base font-bold flex items-center justify-between">
+                    <span>All Fee Installments</span>
+                    <span className="text-xs font-normal text-muted-foreground">Total {student.installments.length} Installments</span>
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {student.installments.map((inst) => (
-                      <div key={inst._id} className={`flex items-center justify-between p-3 rounded-lg border border-border ${inst.status === 'Waived' ? 'bg-green-50/40 opacity-70' : ''}`}>
-                        <div>
-                          <p className="text-sm font-medium">Installment #{inst.installmentNumber}</p>
-                          <p className="text-xs text-muted-foreground">Due: {new Date(inst.dueDate).toLocaleDateString()}</p>
+                    {student.installments.map((inst) => {
+                      const isNext = inst.status === 'Pending' || inst.status === 'Overdue';
+                      return (
+                        <div
+                          key={inst._id}
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl border transition-all ${
+                            inst.isExtended
+                              ? 'border-amber-200/80 bg-amber-50/30 dark:bg-amber-950/10'
+                              : inst.status === 'Waived'
+                              ? 'border-border bg-green-50/40 opacity-70'
+                              : 'border-border bg-surface'
+                          }`}
+                        >
+                          <div className="space-y-1 mb-2 sm:mb-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-bold text-foreground">Installment #{inst.installmentNumber}</p>
+                              {inst.isExtended && (
+                                <Badge variant="outline" className="border-amber-400 text-amber-700 bg-amber-50 dark:bg-amber-950/40 text-[10px]">
+                                  Extended
+                                </Badge>
+                              )}
+                              {inst.status === 'Pending' && (
+                                <Badge variant="secondary" className="text-[10px]">Next Due</Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              Due Date: <span className="font-semibold text-foreground">{new Date(inst.dueDate).toLocaleDateString()}</span>
+                              {inst.isExtended && inst.originalDueDate && (
+                                <span className="ml-2 text-amber-600 dark:text-amber-400">
+                                  (Original: <span className="line-through">{new Date(inst.originalDueDate).toLocaleDateString()}</span>)
+                                </span>
+                              )}
+                            </p>
+                            {inst.extensionReason && (
+                              <p className="text-[11px] text-amber-700 dark:text-amber-400 italic">
+                                Note: "{inst.extensionReason}"
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-left sm:text-right">
+                            {inst.status === 'Waived' ? (
+                              <p className="text-sm font-semibold line-through text-muted-foreground">{formatCurrency(inst.amount)}</p>
+                            ) : (
+                              <p className="text-sm font-bold text-foreground">{formatCurrency(inst.status === 'Paid' ? (inst.paidAmount || inst.amount) : inst.amount)}</p>
+                            )}
+                            <Badge variant={inst.status === 'Paid' ? 'success' : inst.status === 'Overdue' ? 'destructive' : inst.status === 'Waived' ? 'secondary' : 'warning'}>
+                              {inst.status === 'Waived' ? 'Discount' : inst.status}
+                            </Badge>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          {inst.status === 'Waived' ? (
-                            <p className="text-sm font-semibold line-through text-muted-foreground">{formatCurrency(inst.amount)}</p>
-                          ) : (
-                            <p className="text-sm font-semibold">{formatCurrency(inst.status === 'Paid' ? (inst.paidAmount || inst.amount) : inst.amount)}</p>
-                          )}
-                          <Badge variant={inst.status === 'Paid' ? 'success' : inst.status === 'Overdue' ? 'destructive' : inst.status === 'Waived' ? 'secondary' : 'warning'}>
-                            {inst.status === 'Waived' ? 'Discount' : inst.status}
-                          </Badge>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
@@ -662,12 +853,169 @@ export default function StudentProfile() {
         {activeTab === 'documents' && (
           <TabsContent>
             <Card>
-              <CardContent className="p-12 text-center">
-                <FileText className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
-                <p className="text-muted-foreground">No documents uploaded yet.</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">Upload ID proofs, certificates, and other documents.</p>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-xs text-muted-foreground">
+                    {(student?.documents?.length || 0)}/{MAX_DOCS} documents · PDF, PNG, JPG up to 5MB
+                  </p>
+                  <Button
+                    onClick={() => setShowUploadModal(true)}
+                    disabled={(student?.documents?.length || 0) >= MAX_DOCS}
+                    className="gap-2"
+                  >
+                    <Upload className="w-4 h-4" />
+                    {(student?.documents?.length || 0) >= MAX_DOCS ? 'Limit Reached' : 'Upload Document'}
+                  </Button>
+                </div>
+
+                {!student?.documents?.length ? (
+                  <div className="p-10 text-center">
+                    <FileText className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
+                    <p className="text-muted-foreground">No documents uploaded yet.</p>
+                    <p className="text-xs text-muted-foreground/60 mt-1">Upload ID proofs, certificates, and other documents.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {student.documents.map((d) => (
+                      <div
+                        key={d._id}
+                        className="flex items-center gap-3 p-3 rounded-xl border border-border/60 hover:bg-muted/30 transition-colors"
+                      >
+                        <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                          <FileText className="w-4 h-4 text-primary" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{docFileName(d)}</p>
+                          <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{d.docType}</Badge>
+                            {d.uploadedAt ? new Date(d.uploadedAt).toLocaleDateString() : ''}
+                          </p>
+                        </div>
+                        <a
+                          href={d.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
+                          title="Open in new tab"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                        <button
+                          onClick={() => setConfirmDeleteDoc(d)}
+                          className="p-2 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-600 transition-colors"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
+            <ConfirmDialog
+              open={!!confirmDeleteDoc}
+              onOpenChange={(v) => !v && setConfirmDeleteDoc(null)}
+              title="Delete document?"
+              description={`"${confirmDeleteDoc ? docFileName(confirmDeleteDoc) : ''}" will be moved to deleted documents.`}
+              confirmLabel="Delete"
+              loading={deleteDocMutation.isPending}
+              onConfirm={() => confirmDeleteDoc && deleteDocMutation.mutate(confirmDeleteDoc._id)}
+            />
+
+            {/* Upload Document Modal */}
+            {createPortal(
+              <AnimatePresence>
+                {showUploadModal && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+                    onClick={() => closeUploadModal()}
+                  >
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh] overflow-hidden"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-between p-6 border-b border-border/30 shrink-0">
+                        <h2 className="text-lg font-heading font-bold">Upload Document</h2>
+                        <button onClick={() => closeUploadModal()} className="p-2 rounded-xl hover:bg-muted/50 transition-colors">
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+                      <form onSubmit={handleUpload} className="p-6 space-y-4 overflow-y-auto">
+                        <div className="space-y-3">
+                          <div>
+                            <label className="block text-sm font-medium mb-1.5">Document Type</label>
+                            <Select value={docType} onChange={(e) => setDocType(e.target.value)}>
+                              <option value="">Select type</option>
+                              {DOC_TYPES.map((t) => (
+                                <option key={t} value={t}>{t}</option>
+                              ))}
+                            </Select>
+                          </div>
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept=".pdf,.png,.jpg,.jpeg"
+                            className="sr-only"
+                            id="doc-upload-input"
+                            onChange={handleFileChange}
+                          />
+                          <label
+                            htmlFor="doc-upload-input"
+                            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                            onDragLeave={() => setDragOver(false)}
+                            onDrop={handleDrop}
+                            className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${
+                              dragOver ? 'border-primary/60 bg-primary/5' : 'border-border/50 hover:border-primary/50 hover:bg-primary/5'
+                            }`}
+                          >
+                            <Upload className="w-8 h-8 text-muted-foreground/50 mb-2" />
+                            <p className="text-sm text-muted-foreground">Drag & drop or click to browse</p>
+                            <p className="text-xs text-muted-foreground/60 mt-1">PDF, PNG, JPG · Max 5MB</p>
+                          </label>
+                          {selectedFile && (
+                            <div className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-lg">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <FileText className="w-5 h-5 text-green-600 shrink-0" />
+                                <span className="text-sm font-medium text-green-800 truncate">{selectedFile.name}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
+                                className="text-green-600 hover:text-green-800 shrink-0"
+                              >
+                                <XCircle className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex justify-end gap-3 pt-4 border-t border-border/30">
+                          <Button type="button" variant="outline" onClick={() => closeUploadModal()}>Cancel</Button>
+                          <Button type="submit" disabled={uploadDocMutation.isPending || !selectedFile}>
+                            {uploadDocMutation.isPending ? (
+                              <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                Uploading...
+                              </>
+                            ) : (
+                              'Upload Document'
+                            )}
+                          </Button>
+                        </div>
+                      </form>
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>,
+              document.body
+            )}
           </TabsContent>
         )}
       </Tabs>

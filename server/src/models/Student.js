@@ -34,6 +34,8 @@ const studentSchema = new mongoose.Schema(
     documents: [
       {
         docType: String,
+        originalName: String,
+        publicId: String,
         url: String,
         uploadedAt: { type: Date, default: Date.now },
       },

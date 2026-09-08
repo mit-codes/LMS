@@ -1,6 +1,7 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import XLSX from 'xlsx';
+import { cloudinary } from '../config/cloudinary.js';
 import User from '../models/User.js';
 import Student from '../models/Student.js';
 import Course from '../models/Course.js';
@@ -138,6 +139,11 @@ const changeStudentStatus = asyncHandler(async (req, res) => {
   return successResponse(res, "Student status updated successfully", student);
 });
 
+const MAX_DOCUMENTS = 5;
+
+const getCloudinaryResourceType = (url) =>
+  url?.match(/res\.cloudinary\.com\/[^/]+\/([^/]+)\//)?.[1] || "image";
+
 const uploadStudentDocument = asyncHandler(async (req, res) => {
   if (!req.file) {
     return errorResponse(res, "No file uploaded", "VALIDATION_ERROR", 400);
@@ -155,15 +161,91 @@ const uploadStudentDocument = asyncHandler(async (req, res) => {
     return errorResponse(res, "Student not found", "NOT_FOUND", 404);
   }
 
+  if (student.documents.length >= MAX_DOCUMENTS) {
+    return errorResponse(res, `Maximum ${MAX_DOCUMENTS} documents allowed per student`, "VALIDATION_ERROR", 400);
+  }
+
+  // Upload to Cloudinary directly from the in-memory buffer — same proven path
+  // as fee receipts (feeController.recordPayment). PDFs are raw resources;
+  // images are image resources. No orphan can be created before the limit check.
+  const isPdf =
+    req.file.mimetype === "application/pdf" ||
+    req.file.originalname.toLowerCase().endsWith(".pdf");
+
+  let uploadResult;
+  try {
+    uploadResult = await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder: "toptel-skill-academy",
+          resource_type: isPdf ? "raw" : "image",
+        },
+        (err, result) => {
+          if (err) reject(err);
+          else resolve(result);
+        }
+      );
+      stream.end(req.file.buffer);
+    });
+  } catch (err) {
+    console.error("[DOCUMENT UPLOAD ERROR]", err);
+    return errorResponse(
+      res,
+      err?.error?.message || err?.message || "Failed to upload document to Cloudinary",
+      "CLOUDINARY_ERROR",
+      502
+    );
+  }
+
   student.documents.push({
     docType,
-    url: req.file.path,
+    originalName: req.file.originalname,
+    publicId: uploadResult.public_id,
+    url: uploadResult.secure_url,
     uploadedAt: new Date(),
   });
 
   await student.save();
 
   return successResponse(res, "Document uploaded successfully", student.documents);
+});
+
+const deleteStudentDocument = asyncHandler(async (req, res) => {
+  const student = await Student.findById(req.params.id);
+
+  if (!student) {
+    return errorResponse(res, "Student not found", "NOT_FOUND", 404);
+  }
+
+  const doc = student.documents.id(req.params.docId);
+
+  if (!doc) {
+    return errorResponse(res, "Document not found", "NOT_FOUND", 404);
+  }
+
+  // Move the file from the main folder to the deleted-docs folder (soft delete)
+  if (doc.publicId) {
+    try {
+      const basename = doc.publicId.split("/").pop();
+      await cloudinary.uploader.rename(
+        doc.publicId,
+        `toptel-skill-academy/deleted-docs/${basename}`,
+        { resource_type: getCloudinaryResourceType(doc.url) }
+      );
+    } catch (err) {
+      return errorResponse(
+        res,
+        err?.error?.message || err?.message || "Failed to move document to deleted folder",
+        "CLOUDINARY_ERROR",
+        500
+      );
+    }
+  }
+
+  student.documents.pull(req.params.docId);
+  await student.save();
+
+  return successResponse(res, "Document deleted successfully", student.documents);
 });
 
 const uploadStudentPhoto = asyncHandler(async (req, res) => {
@@ -561,6 +643,7 @@ export {
   updateStudent,
   changeStudentStatus,
   uploadStudentDocument,
+  deleteStudentDocument,
   uploadStudentPhoto,
   getStudentAttendanceSummary,
   getMyProfile,

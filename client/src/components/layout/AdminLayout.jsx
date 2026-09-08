@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, UserPlus, BookOpen, Calendar,
   CreditCard, Settings, Bell, HelpCircle, ChevronLeft,
   Search, LogOut, GraduationCap, Menu, X, CheckCircle,
-  Clock, CreditCard as CreditCardIcon, ArrowUpRight
+  Clock, CreditCard as CreditCardIcon, ArrowUpRight, Receipt
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -21,6 +21,7 @@ const adminNavItems = [
   { to: '/admin/faculty', icon: GraduationCap, label: 'Faculty' },
   { to: '/admin/attendance', icon: Calendar, label: 'Attendance' },
   { to: '/admin/fees', icon: CreditCard, label: 'Fees' },
+  { to: '/admin/expenses', icon: Receipt, label: 'Expenses' },
   { to: '/admin/revenue', icon: ArrowUpRight, label: 'Revenue' },
 ];
 

@@ -7,6 +7,7 @@ import {
   updateStudent,
   changeStudentStatus,
   uploadStudentDocument,
+  deleteStudentDocument,
   uploadStudentPhoto,
   getStudentAttendanceSummary,
   getMyProfile,
@@ -18,7 +19,7 @@ import {
 import { getStudentAttendance } from '../controllers/attendanceController.js';
 import { protect }  from '../middleware/authMiddleware.js';
 import { allowOnly }  from '../middleware/roleMiddleware.js';
-import { uploadPhoto, uploadDocument }  from '../middleware/uploadMiddleware.js';
+import { uploadPhoto, uploadDocument, handleUploadError } from '../middleware/uploadMiddleware.js';
 import { conversionSchema }  from '../validations/studentValidation.js';
 import validate  from '../middleware/validationMiddleware.js';
 
@@ -35,8 +36,9 @@ router.post("/", allowOnly("admin"), validate(conversionSchema), createStudent);
 router.get("/:id", allowOnly("admin"), getStudentById);
 router.put("/:id", allowOnly("admin"), updateStudent);
 router.patch("/:id/status", allowOnly("admin"), changeStudentStatus);
-router.post("/:id/photo", allowOnly("admin"), uploadPhoto, uploadStudentPhoto);
-router.post("/:id/documents", allowOnly("admin"), uploadDocument, uploadStudentDocument);
+router.post("/:id/photo", allowOnly("admin"), uploadPhoto, handleUploadError, uploadStudentPhoto);
+router.post("/:id/documents", allowOnly("admin"), uploadDocument, handleUploadError, uploadStudentDocument);
+router.delete("/:id/documents/:docId", allowOnly("admin"), deleteStudentDocument);
 router.get("/:id/attendance", allowOnly("admin"), getStudentAttendanceSummary);
 router.get("/:id/attendance/calendar", allowOnly("admin"), getStudentAttendance);
 

@@ -182,6 +182,11 @@ export default function RevenueAnalytics() {
           }
         };
 
+  const { data: financialOverview } = useQuery({
+    queryKey: ['financial-overview', queryParams],
+    queryFn: () => api.get(`/expenses/financial-overview?${queryParams}`).then(r => r.data),
+  });
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -191,13 +196,13 @@ export default function RevenueAnalytics() {
     >
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold text-foreground">Revenue Analytics</h1>
-          <p className="text-sm text-muted-foreground/60">Track your academy's financial performance and trends.</p>
+          <h1 className="text-2xl font-display font-bold text-foreground">Revenue & Financial Analytics</h1>
+          <p className="text-sm text-muted-foreground/60">Track fee collections, academy expenses, and net profit margins.</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={handleDateRangeExport}>
             <Download className="w-4 h-4 mr-2" />
-            Export CSV
+            Export Detailed CSV
           </Button>
         </div>
       </div>
@@ -210,8 +215,36 @@ export default function RevenueAnalytics() {
                 <IndianRupee className="w-5 h-5 text-green-600" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Today</p>
-                <p className="text-xl font-bold">{formatCurrency(revenueData?.revenueToday || 0)}</p>
+                <p className="text-xs text-muted-foreground">Total Income (Fees)</p>
+                <p className="text-xl font-bold text-green-700">{formatCurrency(financialOverview?.totalIncome || revenueData?.revenueThisYear || 0)}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center">
+                <Calendar className="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Total Expenses</p>
+                <p className="text-xl font-bold text-red-600">{formatCurrency(financialOverview?.totalExpenses || 0)}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center">
+                <TrendingUp className="w-5 h-5 text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Net Profit / Surplus</p>
+                <p className={`text-xl font-bold ${(financialOverview?.netProfit || 0) >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                  {formatCurrency(financialOverview?.netProfit || 0)}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -220,37 +253,11 @@ export default function RevenueAnalytics() {
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-primary" />
+                <BarChart3 className="w-5 h-5 text-blue-600" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">This Month</p>
-                <p className="text-xl font-bold">{formatCurrency(revenueData?.revenueThisMonth || 0)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
-                <TrendingUp className="w-5 h-5 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">This Year</p>
-                <p className="text-xl font-bold">{formatCurrency(revenueData?.revenueThisYear || 0)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-yellow-50 flex items-center justify-center">
-                <IndianRupee className="w-5 h-5 text-yellow-600" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Pending</p>
-                <p className="text-xl font-bold text-yellow-600">{formatCurrency(revenueData?.pendingTotal || 0)}</p>
+                <p className="text-xs text-muted-foreground">Profit Margin %</p>
+                <p className="text-xl font-bold text-blue-700">{financialOverview?.profitMargin || 0}%</p>
               </div>
             </div>
           </CardContent>
@@ -314,52 +321,43 @@ export default function RevenueAnalytics() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-                      <Skeleton className="h-[350px] w-full rounded-xl" />
-                    ) : chartData.length > 0 ? (
-                      <ResponsiveContainer width="100%" height={350}>
-                        {/* Show weekly bar/line chart when single month selected, otherwise monthly chart */}
-                        {revenueData?.isSingleMonth && chartData.length > 0 ? (
-                          chartType === 'bar' ? (
-                            <BarChart data={chartData}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
-                              <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
-                              <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                              <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
-                                contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                              <Bar dataKey="revenue" fill="#235347" radius={[4, 4, 0, 0]} />
-                            </BarChart>
-                          ) : (
-                            <LineChart data={chartData}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                              <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
-                              <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                              <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
-                                contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                              <Line type="monotone" dataKey="revenue" stroke="#235347" strokeWidth={2} dot={{ fill: '#235347', r: 4 }} />
-                            </LineChart>
-                          )
-                        ) : chartType === 'bar' ? (
-                          <BarChart data={chartData}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
-                            <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
-                            <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                            <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
-                              contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                            <Bar dataKey="revenue" fill="#235347" radius={[4, 4, 0, 0]} />
-                          </BarChart>
-                        ) : (
-                          <LineChart data={monthlyData}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                            <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
-                            <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                            <Tooltip formatter={(value) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
-                              contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                            <Line type="monotone" dataKey="revenue" stroke="#235347" strokeWidth={2} dot={{ fill: '#235347', r: 4 }} />
-                          </LineChart>
-                        )}
-                      </ResponsiveContainer>
-                    ) : (
-            <div className="h-64 flex items-center justify-center text-muted-foreground">No revenue data available for selected period</div>
+            <Skeleton className="h-[350px] w-full rounded-xl" />
+          ) : (financialOverview?.monthlyComparison || chartData).length > 0 ? (
+            <ResponsiveContainer width="100%" height={350}>
+              {chartType === 'bar' ? (
+                <BarChart data={financialOverview?.monthlyComparison || chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
+                  <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
+                  <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      `₹${Number(value).toLocaleString('en-IN')}`,
+                      name === 'income' ? 'Fee Revenue' : name === 'expense' ? 'Expenses' : name
+                    ]}
+                    contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                  />
+                  <Bar dataKey="income" name="Fee Revenue" fill="#235347" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expense" name="Expenses" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              ) : (
+                <LineChart data={financialOverview?.monthlyComparison || chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
+                  <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      `₹${Number(value).toLocaleString('en-IN')}`,
+                      name === 'income' ? 'Fee Revenue' : name === 'expense' ? 'Expenses' : name
+                    ]}
+                    contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                  />
+                  <Line type="monotone" dataKey="income" name="Fee Revenue" stroke="#235347" strokeWidth={2.5} dot={{ fill: '#235347', r: 4 }} />
+                  <Line type="monotone" dataKey="expense" name="Expenses" stroke="#dc2626" strokeWidth={2.5} dot={{ fill: '#dc2626', r: 4 }} />
+                </LineChart>
+              )}
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-64 flex items-center justify-center text-muted-foreground">No financial data available for selected period</div>
           )}
         </CardContent>
       </Card>
