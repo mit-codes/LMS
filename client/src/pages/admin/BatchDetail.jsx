@@ -35,7 +35,10 @@ export default function BatchDetail() {
   const course = courseData;
   const concepts = course?.concepts || [];
   const coveredConceptIds = batch?.coveredConceptIds || [];
-  const coveredCount = coveredConceptIds.length;
+  const coveredCount = concepts.filter((concept) => {
+    const conceptKey = concept._id?.toString() || concept.name;
+    return coveredConceptIds.includes(conceptKey) || coveredConceptIds.includes(concept.name);
+  }).length;
 
   const { data: facultyData } = useQuery({
     queryKey: ['faculty'],
@@ -82,10 +85,10 @@ export default function BatchDetail() {
 
   const [toggleConfirm, setToggleConfirm] = useState(null);
 
-  const handleToggleConcept = (conceptKey) => {
-    const isCurrentlyCovered = coveredConceptIds.includes(conceptKey);
+  const handleToggleConcept = (conceptKey, conceptName) => {
+    const isCurrentlyCovered = coveredConceptIds.includes(conceptKey) || coveredConceptIds.includes(conceptName);
     const updated = isCurrentlyCovered
-      ? coveredConceptIds.filter(c => c !== conceptKey)
+      ? coveredConceptIds.filter(c => c !== conceptKey && c !== conceptName)
       : [...coveredConceptIds, conceptKey];
     updateProgressMutation.mutate(updated);
   };
@@ -96,7 +99,7 @@ export default function BatchDetail() {
 
   const confirmConceptToggle = () => {
     if (!toggleConfirm) return;
-    handleToggleConcept(toggleConfirm.conceptKey);
+    handleToggleConcept(toggleConfirm.conceptKey, toggleConfirm.conceptName);
     setToggleConfirm(null);
   };
 

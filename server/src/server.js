@@ -1,8 +1,8 @@
+import 'dotenv/config';
 import express  from 'express';
 import cors  from 'cors';
 import morgan  from 'morgan';
 import compression  from 'compression';
-import dotenv  from 'dotenv';
 import helmet  from 'helmet';
 import mongoSanitize  from 'express-mongo-sanitize';
 import hpp  from 'hpp';
@@ -10,9 +10,7 @@ import hpp  from 'hpp';
 import rateLimit  from 'express-rate-limit';
 import mongoose  from 'mongoose';
 
-dotenv.config();
-
-const requiredVars = ['MONGO_URI', 'JWT_SECRET'];
+const requiredVars = ['MONGO_URI', 'JWT_SECRET', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
 requiredVars.forEach(v => {
   if (!process.env[v]) throw new Error(`Missing required environment variable: ${v}`);
 });

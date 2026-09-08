@@ -4,6 +4,7 @@ import {
   getAllStudents,
   getStudentById,
   createStudent,
+  reassignStudentBatch,
   updateStudent,
   changeStudentStatus,
   uploadStudentDocument,
@@ -34,6 +35,7 @@ router.get("/my/dashboard", allowOnly("student"), getDashboardStats);
 router.get("/", allowOnly("admin"), getAllStudents);
 router.post("/", allowOnly("admin"), validate(conversionSchema), createStudent);
 router.get("/:id", allowOnly("admin"), getStudentById);
+router.patch("/:id/batch", allowOnly("admin"), reassignStudentBatch);
 router.put("/:id", allowOnly("admin"), updateStudent);
 router.patch("/:id/status", allowOnly("admin"), changeStudentStatus);
 router.post("/:id/photo", allowOnly("admin"), uploadPhoto, handleUploadError, uploadStudentPhoto);

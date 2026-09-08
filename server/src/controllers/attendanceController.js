@@ -150,9 +150,9 @@ const getStudentAttendance = asyncHandler(async (req, res) => {
     return errorResponse(res, "Student not found", "NOT_FOUND", 404);
   }
 
-  // Fetch ALL attendance records for the student's batch, sorted newest first
+  // Fetch all attendance records containing this student, including prior batches.
   const sessions = await Attendance.find({
-    batchId: student.batchId,
+    "records.studentId": student._id,
   })
     .populate({
       path: "batchId",

@@ -149,7 +149,7 @@ export default function CRMInquiries() {
     const formData = new FormData();
     formData.append('file', importFile);
 
-    const isExcel = importFile.name.endsWith('.xlsx') || importFile.name.endsWith('.xls');
+    const isExcel = /\.(xlsx|xls)$/i.test(importFile.name);
     const endpoint = isExcel ? '/leads/import-excel' : '/leads/import';
 
     importLeadsMutation.mutate({ formData, endpoint });

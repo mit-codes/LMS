@@ -56,9 +56,7 @@ const getBatchById = asyncHandler(async (req, res) => {
     "name studentId photo status"
   );
 
-  const attendanceCovered = await Attendance.find({ batchId: batch._id, conceptId: { $ne: null, $ne: '' } }).distinct('conceptId');
-  const manualCovered = batch.coveredConceptIds || [];
-  const coveredConceptIds = Array.from(new Set([...attendanceCovered.map(c => c ? c.toString() : ''), ...manualCovered.map(c => c ? c.toString() : '')])).filter(Boolean);
+  const coveredConceptIds = (batch.coveredConceptIds || []).map(c => c.toString());
 
   return successResponse(res, "Batch fetched successfully", {
     ...batch.toObject(),

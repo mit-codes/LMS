@@ -93,6 +93,98 @@ const updateStudent = asyncHandler(async (req, res) => {
   return successResponse(res, "Student updated successfully", student);
 });
 
+const reassignStudentBatch = asyncHandler(async (req, res) => {
+  const { batchId } = req.body;
+
+  if (!batchId || !mongoose.isValidObjectId(batchId)) {
+    return errorResponse(res, "A valid batch ID is required", "VALIDATION_ERROR", 400);
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const student = await Student.findById(req.params.id).session(session);
+    if (!student) {
+      await session.abortTransaction();
+      session.endSession();
+      return errorResponse(res, "Student not found", "NOT_FOUND", 404);
+    }
+
+    if (student.status === "Dropped") {
+      await session.abortTransaction();
+      session.endSession();
+      return errorResponse(res, "Dropped students cannot be reassigned", "VALIDATION_ERROR", 400);
+    }
+
+    if (student.batchId?.toString() === batchId) {
+      await session.abortTransaction();
+      session.endSession();
+      return errorResponse(res, "Student is already assigned to this batch", "VALIDATION_ERROR", 400);
+    }
+
+    const targetBatch = await Batch.findById(batchId).session(session);
+    if (!targetBatch) {
+      await session.abortTransaction();
+      session.endSession();
+      return errorResponse(res, "Target batch not found", "NOT_FOUND", 404);
+    }
+
+    if (targetBatch.courseId.toString() !== student.courseId.toString()) {
+      await session.abortTransaction();
+      session.endSession();
+      return errorResponse(res, "Target batch must belong to the student's course", "VALIDATION_ERROR", 400);
+    }
+
+    if (["Completed", "Cancelled"].includes(targetBatch.status)) {
+      await session.abortTransaction();
+      session.endSession();
+      return errorResponse(res, "Students cannot be assigned to a completed or cancelled batch", "VALIDATION_ERROR", 400);
+    }
+
+    const reservedBatch = await Batch.findOneAndUpdate(
+      { _id: targetBatch._id, enrolledCount: { $lt: targetBatch.maxCapacity } },
+      { $inc: { enrolledCount: 1 } },
+      { new: true, session },
+    );
+
+    if (!reservedBatch) {
+      await session.abortTransaction();
+      session.endSession();
+      return errorResponse(res, "Target batch is full", "VALIDATION_ERROR", 400);
+    }
+
+    if (student.batchId) {
+      await Batch.findOneAndUpdate(
+        { _id: student.batchId, enrolledCount: { $gt: 0 } },
+        { $inc: { enrolledCount: -1 } },
+        { session },
+      );
+    }
+
+    student.batchId = targetBatch._id;
+    await student.save({ session });
+
+    await session.commitTransaction();
+    session.endSession();
+
+    const updatedStudent = await Student.findById(student._id)
+      .populate("courseId")
+      .populate({
+        path: "batchId",
+        populate: { path: "courseId", select: "name" },
+      })
+      .populate("leadId", "name source")
+      .populate("userId", "email lastLogin");
+
+    return successResponse(res, "Student batch changed successfully", updatedStudent);
+  } catch (error) {
+    await session.abortTransaction();
+    session.endSession();
+    throw error;
+  }
+});
+
 const changeStudentStatus = asyncHandler(async (req, res) => {
   const { status } = req.body;
 
@@ -277,7 +369,7 @@ const getStudentAttendanceSummary = asyncHandler(async (req, res) => {
   }
 
   const stats = await Attendance.aggregate([
-    { $match: { batchId: student.batchId } },
+    { $match: { "records.studentId": student._id } },
     { $unwind: "$records" },
     { $match: { "records.studentId": student._id } },
     {
@@ -303,7 +395,7 @@ const getStudentAttendanceSummary = asyncHandler(async (req, res) => {
   const monthlyStats = await Attendance.aggregate([
     { 
       $match: { 
-        batchId: student.batchId,
+        "records.studentId": student._id,
         date: { $gte: sixMonthsAgo }
       } 
     },
@@ -373,7 +465,7 @@ const getMyAttendance = asyncHandler(async (req, res) => {
   const endDate = new Date(year, month, 0, 23, 59, 59);
 
   const sessions = await Attendance.find({
-    batchId: student.batchId,
+    "records.studentId": student._id,
     date: { $gte: startDate, $lte: endDate },
   }).sort("date");
 
@@ -640,6 +732,7 @@ export {
   getAllStudents,
   getStudentById,
   createStudent,
+  reassignStudentBatch,
   updateStudent,
   changeStudentStatus,
   uploadStudentDocument,

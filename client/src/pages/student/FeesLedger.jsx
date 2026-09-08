@@ -155,13 +155,15 @@ export default function StudentFees() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant="success" className="text-[10px]">Paid</Badge>
-                      {payment.receiptUrl && (
-                        <a href={payment.receiptUrl} target="_blank" rel="noopener noreferrer">
-                          <Button variant="outline" size="sm">
-                            <Download className="w-3 h-3" />
-                          </Button>
-                        </a>
-                      )}
+                      <a 
+                        href={payment.receiptUrl?.includes('/image/upload/') && payment.receiptUrl.includes('/s--') ? payment.receiptUrl : `${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/fees/payment/${payment._id}/receipt?token=${sessionStorage.getItem('token') || ''}`} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                      >
+                        <Button variant="outline" size="sm" title="Download Receipt">
+                          <Download className="w-3 h-3" />
+                        </Button>
+                      </a>
                     </div>
                   </div>
                 ))}

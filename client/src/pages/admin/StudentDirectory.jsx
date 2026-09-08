@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Plus, ChevronLeft, ChevronRight, X, Filter, XCircle, RotateCcw, Calendar, GraduationCap } from 'lucide-react';
@@ -310,9 +311,10 @@ export default function StudentDirectory() {
       </Card>
 
       {/* New Admission Modal */}
-      <AnimatePresence>
-        {showAdmissionModal && (
-          <motion.div
+      {createPortal(
+        <AnimatePresence>
+          {showAdmissionModal && (
+            <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -395,9 +397,11 @@ export default function StudentDirectory() {
               </form>
                             </div>
                           </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </motion.div>
   );
 }

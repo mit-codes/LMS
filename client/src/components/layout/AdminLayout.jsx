@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, memo, useCallback } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, UserPlus, BookOpen, Calendar,
-  CreditCard, Settings, Bell, HelpCircle, ChevronLeft,
+  CreditCard, Settings, Bell, ChevronLeft,
   Search, LogOut, GraduationCap, Menu, X, CheckCircle,
   Clock, CreditCard as CreditCardIcon, ArrowUpRight, Receipt
 } from 'lucide-react';
@@ -203,9 +203,6 @@ export default function AdminLayout() {
             </form>
           </div>
           <div className="flex items-center gap-1">
-            <button className="p-2 rounded-xl hover:bg-[#f0f2f5] transition-colors hidden sm:flex">
-              <HelpCircle className="w-[18px] h-[18px] text-muted-foreground/45 hover:text-foreground transition-colors" />
-            </button>
             <div className="relative" ref={notificationRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}

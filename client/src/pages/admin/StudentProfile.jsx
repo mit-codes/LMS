@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Edit, MapPin, GraduationCap, Users, X, Save, Calendar, FileText, Clock, IndianRupee, CheckCircle, AlertCircle, BookOpen, Upload, ExternalLink, Trash2, Loader2, XCircle } from 'lucide-react';
+import { Edit, MapPin, GraduationCap, Users, X, Save, Calendar, FileText, Clock, IndianRupee, CheckCircle, AlertCircle, BookOpen, Upload, ExternalLink, Trash2, Loader2, XCircle, Download } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -42,10 +42,18 @@ export default function StudentProfile() {
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [activeTab, setActiveTab] = useState('profile');
+  const [selectedBatchId, setSelectedBatchId] = useState('');
+  const [showBatchConfirm, setShowBatchConfirm] = useState(false);
 
   const { data: student, isLoading } = useQuery({
     queryKey: ['student', id],
     queryFn: () => api.get(`/students/${id}`).then(r => r.data),
+  });
+
+  const { data: availableBatches = [], isLoading: batchesLoading } = useQuery({
+    queryKey: ['student-batches', student?.courseId?._id],
+    queryFn: () => api.get(`/batches?courseId=${student.courseId._id}`).then(r => r.data),
+    enabled: !!student?.courseId?._id,
   });
 
   // Fetch fee data for summary
@@ -56,6 +64,15 @@ export default function StudentProfile() {
   });
 
   const feeStructure = feeData?.feeStructure;
+  const feeInstallments = feeData?.installments || [];
+  const feePayments = feeData?.payments || [];
+  const paidAmount = feePayments.reduce((total, payment) => total + (Number(payment.amount) || 0), 0);
+  const pendingAmount = feeInstallments.reduce(
+    (total, installment) => total + (['Pending', 'Overdue'].includes(installment.status) ? (Number(installment.amount) || 0) : 0),
+    0,
+  );
+  const netPayable = paidAmount + pendingAmount;
+  const discount = Math.max(0, (Number(feeStructure?.totalFee) || 0) - netPayable);
 
   // Fetch attendance data
   const { data: attendanceData } = useQuery({
@@ -99,6 +116,20 @@ export default function StudentProfile() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student', id] });
       toast.success('Status updated');
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const batchMutation = useMutation({
+    mutationFn: (batchId) => api.patch(`/students/${id}/batch`, { batchId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['student', id] });
+      queryClient.invalidateQueries({ queryKey: ['student-batches', student?.courseId?._id] });
+      queryClient.invalidateQueries({ queryKey: ['student-attendance', id] });
+      queryClient.invalidateQueries({ queryKey: ['student-attendance-calendar', id] });
+      setSelectedBatchId('');
+      setShowBatchConfirm(false);
+      toast.success('Student batch changed successfully');
     },
     onError: (err) => toast.error(err.message),
   });
@@ -509,7 +540,7 @@ export default function StudentProfile() {
         {activeTab === 'fees' && (
           <TabsContent>
             {feeStructure && (
-              <div className={`grid grid-cols-1 gap-4 mb-6 ${feeStructure.discount > 0 ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
+              <div className={`grid grid-cols-1 gap-4 mb-6 ${discount > 0 ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
                 <Card>
                   <CardContent className="p-5">
                     <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
@@ -523,7 +554,7 @@ export default function StudentProfile() {
                     <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
                       <IndianRupee className="w-4 h-4" /> Net Payable
                     </p>
-                    <p className="text-xl font-bold">{formatCurrency(feeStructure.netPayable)}</p>
+                    <p className="text-xl font-bold">{formatCurrency(netPayable)}</p>
                   </CardContent>
                 </Card>
                 <Card>
@@ -531,7 +562,7 @@ export default function StudentProfile() {
                     <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
                       <CheckCircle className="w-4 h-4 text-green-600" /> Paid
                     </p>
-                    <p className="text-xl font-bold text-green-600">{formatCurrency(feeStructure.amountPaid)}</p>
+                    <p className="text-xl font-bold text-green-600">{formatCurrency(paidAmount)}</p>
                   </CardContent>
                 </Card>
                 <Card>
@@ -539,16 +570,16 @@ export default function StudentProfile() {
                     <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
                       <AlertCircle className="w-4 h-4 text-yellow-600" /> Pending
                     </p>
-                    <p className="text-xl font-bold text-yellow-600">{formatCurrency(feeStructure.amountPending)}</p>
+                    <p className="text-xl font-bold text-yellow-600">{formatCurrency(pendingAmount)}</p>
                   </CardContent>
                 </Card>
-                {(feeStructure.discount > 0) && (
+                {(discount > 0) && (
                   <Card>
                     <CardContent className="p-5">
                       <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
                         <CheckCircle className="w-4 h-4 text-blue-600" /> Discount
                       </p>
-                      <p className="text-xl font-bold text-blue-600">{formatCurrency(feeStructure.discount)}</p>
+                      <p className="text-xl font-bold text-blue-600">{formatCurrency(discount)}</p>
                     </CardContent>
                   </Card>
                 )}
@@ -556,30 +587,51 @@ export default function StudentProfile() {
             )}
             {/* Active Extensions Banner & Next Installment Alert */}
             {(() => {
-              const extendedList = student.installments?.filter(i => i.isExtended) || [];
+              const extendedList = student.installments?.filter(i => i.isExtended && i.status !== 'Paid' && i.status !== 'Waived') || [];
               const nextPending = student.installments?.find(i => i.status === 'Pending' || i.status === 'Overdue');
               return (
                 <>
                   {extendedList.length > 0 && (
-                    <div className="mb-6 p-4 rounded-xl bg-amber-50/80 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/50 space-y-2">
-                      <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold text-sm">
-                        <Clock className="w-4 h-4 text-amber-600" />
-                        Fee Extension History ({extendedList.length} Installment{extendedList.length > 1 ? 's' : ''} Expanded)
+                    <div className="mb-6 p-5 rounded-2xl bg-gradient-to-br from-violet-600/10 via-purple-500/8 to-indigo-600/10 dark:from-violet-950/60 dark:via-purple-950/50 dark:to-indigo-950/60 border border-violet-400/60 dark:border-violet-600/60 space-y-4 shadow-md">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5 text-violet-950 dark:text-violet-100 font-extrabold text-sm tracking-wide">
+                          <span className="relative flex h-3 w-3">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-500 opacity-70"></span>
+                            <span className="relative inline-flex rounded-full h-3 w-3 bg-violet-600"></span>
+                          </span>
+                          <Clock className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                          <span>Fee Extension Notification — {extendedList.length} Installment{extendedList.length > 1 ? 's' : ''} Granted Extra Time</span>
+                        </div>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-600 text-white shadow-sm">
+                          Action Required
+                        </span>
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         {extendedList.map(ext => (
-                          <div key={ext._id} className="p-3 rounded-lg bg-white/80 dark:bg-black/40 border border-amber-200/60 dark:border-amber-900/30 text-xs space-y-1">
-                            <div className="flex items-center justify-between font-medium text-foreground">
-                              <span>Installment #{ext.installmentNumber} ({formatCurrency(ext.amount)})</span>
-                              <Badge variant="outline" className="border-amber-300 text-amber-700 bg-amber-50 text-[10px]">
-                                Extended
-                              </Badge>
+                          <div key={ext._id} className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-800/70 shadow-sm text-xs space-y-2.5 transition-all hover:shadow-md hover:border-violet-300 dark:hover:border-violet-700">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="font-bold text-slate-900 dark:text-slate-100">Installment #{ext.installmentNumber}</span>
+                              <span className="text-base font-extrabold text-violet-600 dark:text-violet-400">{formatCurrency(ext.amount)}</span>
                             </div>
-                            <p className="text-muted-foreground">
-                              Original Due: <span className="line-through">{ext.originalDueDate ? new Date(ext.originalDueDate).toLocaleDateString() : 'N/A'}</span> ➔ <span className="font-semibold text-amber-700 dark:text-amber-400">New Due: {new Date(ext.dueDate).toLocaleDateString()}</span>
-                            </p>
+
+                            <div className="p-2.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/60 space-y-1.5">
+                              <p className="text-slate-500 dark:text-slate-400 font-normal">
+                                Original: <span className="line-through text-slate-400 dark:text-slate-600">{ext.originalDueDate ? new Date(ext.originalDueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A'}</span>
+                              </p>
+                              <div className="flex items-center gap-1.5 font-extrabold text-violet-900 dark:text-violet-200 text-xs">
+                                <span className="text-violet-500">➔</span>
+                                <span>New Due Date:</span>
+                                <span className="bg-violet-600 text-white px-2 py-0.5 rounded-md font-bold shadow-xs">
+                                  {new Date(ext.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                </span>
+                              </div>
+                            </div>
+
                             {ext.extensionReason && (
-                              <p className="text-muted-foreground/80 italic">Reason: "{ext.extensionReason}"</p>
+                              <div className="border-l-2 border-violet-400 dark:border-violet-600 pl-2.5 text-slate-500 dark:text-slate-400 italic text-[11px]">
+                                Reason: "{ext.extensionReason}"
+                              </div>
                             )}
                           </div>
                         ))}
@@ -589,31 +641,39 @@ export default function StudentProfile() {
 
                   {/* Next Installment Focus Box */}
                   {nextPending && (
-                    <div className="mb-6 p-4 rounded-xl bg-surface border border-border/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                      <div>
+                    <div className="mb-6 p-5 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white border border-slate-700 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-md">
+                      <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Next Upcoming Installment</span>
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Next Upcoming Installment</span>
                           {nextPending.isExtended ? (
-                            <Badge variant="outline" className="border-amber-400 text-amber-700 bg-amber-50 text-[10px]">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold bg-violet-600 text-white">
                               Extended Time Granted
-                            </Badge>
+                            </span>
                           ) : (
-                            <Badge variant="secondary" className="text-[10px]">Standard Schedule</Badge>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-700 text-slate-300">
+                              Standard Schedule
+                            </span>
                           )}
                         </div>
-                        <p className="text-lg font-bold text-foreground mt-1">
-                          Installment #{nextPending.installmentNumber} — {formatCurrency(nextPending.amount)}
+                        <p className="text-xl font-extrabold text-white mt-1">
+                          Installment #{nextPending.installmentNumber} — <span className="text-emerald-400">{formatCurrency(nextPending.amount)}</span>
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          Target Due Date: <span className="font-semibold text-foreground">{new Date(nextPending.dueDate).toLocaleDateString()}</span>
+                        <p className="text-xs text-slate-300">
+                          Due: <span className="font-bold text-white bg-slate-700/80 px-2 py-0.5 rounded border border-slate-600">{new Date(nextPending.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                           {nextPending.isExtended && nextPending.originalDueDate && (
-                            <span className="ml-2 text-amber-600 dark:text-amber-400">(Originally due: {new Date(nextPending.originalDueDate).toLocaleDateString()})</span>
+                            <span className="ml-2 text-violet-300 font-medium">(Originally: <span className="line-through text-slate-500">{new Date(nextPending.originalDueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>)</span>
                           )}
                         </p>
                       </div>
-                      <Badge variant={nextPending.status === 'Overdue' ? 'destructive' : nextPending.isExtended ? 'warning' : 'outline'} className="text-xs px-3 py-1">
-                        {nextPending.status === 'Overdue' ? 'Overdue' : nextPending.isExtended ? 'Extended & Pending' : 'Pending'}
-                      </Badge>
+                      <span className={`inline-flex items-center px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm ${
+                        nextPending.status === 'Overdue'
+                          ? 'bg-red-500 text-white'
+                          : nextPending.isExtended
+                          ? 'bg-violet-600 text-white'
+                          : 'bg-blue-600 text-white'
+                      }`}>
+                        {nextPending.status === 'Overdue' ? '⚠ Overdue' : nextPending.isExtended ? '⏱ Extended & Pending' : '● Pending'}
+                      </span>
                     </div>
                   )}
                 </>
@@ -631,7 +691,7 @@ export default function StudentProfile() {
                 <CardContent>
                   <div className="space-y-3">
                     {student.installments.map((inst) => {
-                      const isNext = inst.status === 'Pending' || inst.status === 'Overdue';
+                        const payment = feeData?.payments?.find((item) => String(item.installmentId) === String(inst._id));
                       return (
                         <div
                           key={inst._id}
@@ -669,7 +729,8 @@ export default function StudentProfile() {
                               </p>
                             )}
                           </div>
-                          <div className="text-left sm:text-right">
+                          <div className="flex items-center gap-3 text-left sm:text-right">
+                            <div>
                             {inst.status === 'Waived' ? (
                               <p className="text-sm font-semibold line-through text-muted-foreground">{formatCurrency(inst.amount)}</p>
                             ) : (
@@ -678,6 +739,18 @@ export default function StudentProfile() {
                             <Badge variant={inst.status === 'Paid' ? 'success' : inst.status === 'Overdue' ? 'destructive' : inst.status === 'Waived' ? 'secondary' : 'warning'}>
                               {inst.status === 'Waived' ? 'Discount' : inst.status}
                             </Badge>
+                            </div>
+                            {inst.status === 'Paid' && payment && (
+                              <a
+                                href={payment.receiptUrl?.includes('/image/upload/') && payment.receiptUrl.includes('/s--') ? payment.receiptUrl : `${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/fees/payment/${payment._id}/receipt?token=${sessionStorage.getItem('token') || ''}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <Button variant="outline" size="sm" title="Download Receipt">
+                                  <Download className="w-3 h-3" />
+                                </Button>
+                              </a>
+                            )}
                           </div>
                         </div>
                       );
@@ -693,6 +766,7 @@ export default function StudentProfile() {
                 </CardContent>
               </Card>
             )}
+
           </TabsContent>
         )}
 
@@ -816,36 +890,77 @@ export default function StudentProfile() {
           <TabsContent>
             <Card>
               <CardContent className="p-6">
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
-                    <BookOpen className="w-6 h-6 text-blue-600" />
+                <div className="flex flex-col gap-5">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
+                      <BookOpen className="w-6 h-6 text-blue-600" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold">{student.batchId?.name || 'No Batch Assigned'}</h3>
+                      {student.batchId && (
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                          <div>
+                            <p className="text-xs text-muted-foreground">Course</p>
+                            <p className="text-sm font-medium">{student.batchId.courseId?.name || 'N/A'}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Start Date</p>
+                            <p className="text-sm font-medium">{student.batchId.startDate ? new Date(student.batchId.startDate).toLocaleDateString() : 'N/A'}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Status</p>
+                            <Badge variant={student.batchId.status === 'Active' ? 'success' : 'secondary'}>{student.batchId.status}</Badge>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Mode</p>
+                            <p className="text-sm font-medium">{student.batchId.mode || 'N/A'}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <h3 className="font-semibold">{student.batchId?.name || 'No Batch Assigned'}</h3>
-                    {student.batchId && (
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Course</p>
-                          <p className="text-sm font-medium">{student.batchId.courseId?.name || 'N/A'}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Start Date</p>
-                          <p className="text-sm font-medium">{student.batchId.startDate ? new Date(student.batchId.startDate).toLocaleDateString() : 'N/A'}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Status</p>
-                          <Badge variant={student.batchId.status === 'Active' ? 'success' : 'secondary'}>{student.batchId.status}</Badge>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Mode</p>
-                          <p className="text-sm font-medium">{student.batchId.mode || 'N/A'}</p>
-                        </div>
-                      </div>
-                    )}
+                  <div className="flex flex-col sm:flex-row sm:items-end gap-3 border-t border-border pt-5">
+                    <div className="flex-1">
+                      <label className="text-xs text-muted-foreground">Change Batch</label>
+                      <Select
+                        value={selectedBatchId || student.batchId?._id || ''}
+                        onChange={e => setSelectedBatchId(e.target.value)}
+                        disabled={batchesLoading}
+                        className="mt-1"
+                      >
+                        <option value="">{batchesLoading ? 'Loading batches...' : 'Select a batch'}</option>
+                        {availableBatches.map(batch => {
+                          const isFull = batch.enrolledCount >= batch.maxCapacity;
+                          const isUnavailable = ['Completed', 'Cancelled'].includes(batch.status);
+                          const isCurrent = batch._id === student.batchId?._id;
+                          return (
+                            <option key={batch._id} value={batch._id} disabled={!isCurrent && (isFull || isUnavailable)}>
+                              {batch.name} ({batch.enrolledCount}/{batch.maxCapacity}){isUnavailable ? ` - ${batch.status}` : isFull && !isCurrent ? ' - Full' : ''}
+                            </option>
+                          );
+                        })}
+                      </Select>
+                    </div>
+                    <Button
+                      onClick={() => setShowBatchConfirm(true)}
+                      disabled={!selectedBatchId || selectedBatchId === student.batchId?._id || batchMutation.isPending}
+                    >
+                      Change Batch
+                    </Button>
                   </div>
                 </div>
               </CardContent>
             </Card>
+            <ConfirmDialog
+              open={showBatchConfirm}
+              onOpenChange={setShowBatchConfirm}
+              title="Change student batch?"
+              description="The student will be moved to the selected batch. Fees and payment records will remain unchanged."
+              confirmLabel="Change Batch"
+              variant="default"
+              onConfirm={() => batchMutation.mutate(selectedBatchId)}
+              loading={batchMutation.isPending}
+            />
           </TabsContent>
         )}
 
@@ -895,10 +1010,11 @@ export default function StudentProfile() {
                           href={d.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
-                          title="Open in new tab"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground transition-colors shadow-xs"
+                          title="Open document in new tab"
                         >
-                          <ExternalLink className="w-4 h-4" />
+                          <ExternalLink className="w-3.5 h-3.5 text-primary" />
+                          <span>View PDF</span>
                         </a>
                         <button
                           onClick={() => setConfirmDeleteDoc(d)}

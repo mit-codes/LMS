@@ -479,7 +479,7 @@ const importLeads = asyncHandler(async (req, res) => {
   let leadsData = [];
   const originalName = req.file.originalname || '';
   
-  if (originalName.endsWith('.xlsx') || originalName.endsWith('.xls')) {
+  if (/\.(xlsx|xls)$/i.test(originalName)) {
     // Handle Excel file
     const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
     const sheetName = workbook.SheetNames[0];
@@ -499,7 +499,7 @@ const importLeads = asyncHandler(async (req, res) => {
   leadsData = leadsData.map(row => {
     const normalized = {};
     Object.keys(row).forEach(key => {
-      normalized[key.toLowerCase()] = row[key];
+      normalized[key.replace(/^\uFEFF/, '').trim().toLowerCase()] = row[key];
     });
     return normalized;
   });
@@ -507,12 +507,20 @@ const importLeads = asyncHandler(async (req, res) => {
   const validLeads = [];
   const errors = [];
   const seenMobiles = new Set();
+  const existingMobiles = new Set(
+    (await Lead.find({ mobile: { $in: leadsData.map(row => String(row.mobile ?? '').trim()).filter(Boolean) } })
+      .select('mobile')
+      .lean())
+      .map(lead => lead.mobile)
+  );
+  const courses = await Course.find({}).select('_id name').lean();
+  const coursesByName = new Map(courses.map(course => [course.name.trim().toLowerCase(), course._id]));
 
   for (let i = 0; i < leadsData.length; i++) {
     const row = leadsData[i];
     const rowNum = i + 2;
 
-    const mobile = String(row.mobile || '').trim();
+    const mobile = String(row.mobile ?? '').trim();
     
     if (!mobile) {
       errors.push(`Row ${rowNum}: Mobile number is required`);
@@ -525,19 +533,38 @@ const importLeads = asyncHandler(async (req, res) => {
     }
     seenMobiles.add(mobile);
 
+    if (existingMobiles.has(mobile)) {
+      errors.push(`Row ${rowNum}: Lead with mobile ${mobile} already exists`);
+      continue;
+    }
+
+    const courseValue = String(row.courseinterested ?? '').trim();
+    let courseInterested;
+    if (courseValue) {
+      if (mongoose.Types.ObjectId.isValid(courseValue)) {
+        courseInterested = courseValue;
+      } else {
+        courseInterested = coursesByName.get(courseValue.toLowerCase());
+        if (!courseInterested) {
+          errors.push(`Row ${rowNum}: Course ${courseValue} was not found`);
+          continue;
+        }
+      }
+    }
+
     validLeads.push({
-      name: String(row.name || '').trim(),
+      name: String(row.name ?? '').trim(),
       mobile,
-      whatsapp: String(row.whatsapp || '').trim(),
-      email: String(row.email || '').trim().toLowerCase(),
-      gender: row.gender?.trim() || undefined,
-      education: String(row.education || '').trim(),
-      city: String(row.city || '').trim(),
-      courseInterested: row.courseinterested?.trim() || undefined,
-      source: String(row.source || 'Website').trim(),
-      assignedCounselor: String(row.assignedcounselor || '').trim(),
-      notes: String(row.notes || '').trim(),
-      status: String(row.status || 'New').trim(),
+      whatsapp: String(row.whatsapp ?? '').trim(),
+      email: String(row.email ?? '').trim().toLowerCase(),
+      gender: String(row.gender ?? '').trim() || undefined,
+      education: String(row.education ?? '').trim(),
+      city: String(row.city ?? '').trim(),
+      courseInterested,
+      source: String(row.source ?? 'Website').trim(),
+      assignedCounselor: String(row.assignedcounselor ?? '').trim(),
+      notes: String(row.notes ?? '').trim(),
+      status: String(row.status ?? 'New').trim(),
       isConverted: false,
     });
   }
