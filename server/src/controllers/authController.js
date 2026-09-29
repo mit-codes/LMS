@@ -102,8 +102,20 @@ const forgotPassword = asyncHandler(async (req, res) => {
     return errorResponse(res, "Please provide your email address", "VALIDATION_ERROR", 400);
   }
 
-  const user = await User.findOne({ email: email.toLowerCase() });
+  const normalizedEmail = email.toLowerCase();
 
+  // Check User collection first (admins, staff)
+  let user = await User.findOne({ email: normalizedEmail });
+
+  // If not found in User, check Student collection (students have separate email field)
+  if (!user) {
+    const student = await Student.findOne({ email: normalizedEmail }).populate('userId');
+    if (student && student.userId) {
+      user = student.userId;
+    }
+  }
+
+  // Always return generic message to prevent email enumeration
   if (!user) {
     return successResponse(res, "If an account with that email exists, a reset link has been sent");
   }
@@ -147,7 +159,23 @@ const resetPassword = asyncHandler(async (req, res) => {
   return successResponse(res, "Password reset successful. You can now log in with your new password.");
 });
 
-export { loginUser, getMe, changePassword, forgotPassword, resetPassword, updateProfilePhoto };
+const testEmail = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+  const testEmailAddr = email || process.env.SMTP_USER;
+
+  if (!testEmailAddr) {
+    return errorResponse(res, "Provide email in body or configure SMTP_USER", "VALIDATION_ERROR", 400);
+  }
+
+  try {
+    const result = await sendPasswordResetEmail(testEmailAddr, 'http://localhost:5173/reset-password/test-token', 'Test User');
+    return successResponse(res, 'Test email sent', { result, devMode: result.devMode });
+  } catch (error) {
+    return errorResponse(res, error.message, 'EMAIL_ERROR', 500);
+  }
+});
+
+export { loginUser, getMe, changePassword, forgotPassword, resetPassword, updateProfilePhoto, testEmail };
 
 const updateProfilePhoto = asyncHandler(async (req, res) => {
   if (!req.file) {

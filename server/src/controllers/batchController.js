@@ -170,6 +170,10 @@ const deleteBatch = asyncHandler(async (req, res) => {
     return errorResponse(res, "Cannot cancel batch with enrolled active students", "VALIDATION_ERROR", 400);
   }
 
+  if (batch.enrolledCount > 0) {
+    return errorResponse(res, "Batch enrolled count is out of sync. Please contact admin.", "VALIDATION_ERROR", 400);
+  }
+
   await Batch.findByIdAndUpdate(req.params.id, { status: "Cancelled" });
 
   return successResponse(res, "Batch cancelled successfully");

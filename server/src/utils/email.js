@@ -85,16 +85,16 @@ export const sendEmail = async ({ to, subject, title, content, actionUrl, action
       console.log(`║  Action URL: ${actionUrl.padEnd(45)} ║`);
     }
     console.log('╚══════════════════════════════════════════════════════════════════╝\n');
-    return { success: true, message: 'Email logged to console (dev/test mode)' };
+    return { success: true, message: 'Email logged to console (dev/test mode)', devMode: true };
   }
 
   try {
     const info = await transporter.sendMail(mailOptions);
     console.log(`Email sent: ${info.messageId}`);
-    return { success: true, messageId: info.messageId };
+    return { success: true, messageId: info.messageId, devMode: false };
   } catch (error) {
     console.error('Email sending failed:', error);
-    throw new Error('Failed to send email');
+    throw new Error(`Failed to send email: ${error.message}`);
   }
 };
 

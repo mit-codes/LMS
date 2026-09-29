@@ -199,9 +199,11 @@ const changeStudentStatus = asyncHandler(async (req, res) => {
   }
 
   if (status === "Dropped") {
-    const batch = await Batch.findById(student.batchId);
-    if (batch && batch.enrolledCount > 0) {
-      await Batch.findByIdAndUpdate(student.batchId, { $inc: { enrolledCount: -1 } });
+    if (student.batchId) {
+      await Batch.findOneAndUpdate(
+        { _id: student.batchId, enrolledCount: { $gt: 0 } },
+        { $inc: { enrolledCount: -1 } }
+      );
     }
     student.completionDate = new Date();
   }

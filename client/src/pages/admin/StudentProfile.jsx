@@ -115,6 +115,7 @@ export default function StudentProfile() {
     mutationFn: (status) => api.patch(`/students/${id}/status`, { status }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student', id] });
+      queryClient.invalidateQueries({ queryKey: ['batches'] });
       toast.success('Status updated');
     },
     onError: (err) => toast.error(err.message),
@@ -145,6 +146,7 @@ export default function StudentProfile() {
     mutationFn: (formData) => api.post(`/students/${id}/documents`, formData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student', id] });
+      queryClient.invalidateQueries({ queryKey: ['students'] });
       toast.success('Document uploaded successfully');
       closeUploadModal();
     },
@@ -155,6 +157,7 @@ export default function StudentProfile() {
     mutationFn: (docId) => api.delete(`/students/${id}/documents/${docId}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student', id] });
+      queryClient.invalidateQueries({ queryKey: ['students'] });
       toast.success('Document deleted');
       setConfirmDeleteDoc(null);
     },
@@ -274,8 +277,19 @@ export default function StudentProfile() {
         <CardContent className="p-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-white text-xl font-bold">
-                {getInitials(student.name)}
+              <div
+                className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-white text-xl font-bold relative group cursor-pointer overflow-hidden shadow-md"
+                onClick={() => { setDocType('Photo'); setShowUploadModal(true); }}
+                title="Click to update photo"
+              >
+                {student.photo ? (
+                  <img src={student.photo} alt={student.name} className="w-full h-full object-cover" />
+                ) : (
+                  getInitials(student.name)
+                )}
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-semibold">
+                  <Upload className="w-4 h-4" />
+                </div>
               </div>
               <div>
                 <div className="flex items-center gap-3">

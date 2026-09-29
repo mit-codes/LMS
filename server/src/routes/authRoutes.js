@@ -1,6 +1,6 @@
 import express  from 'express';
 const router = express.Router();
-import { loginUser, getMe, changePassword, forgotPassword, resetPassword, updateProfilePhoto }  from '../controllers/authController.js';
+import { loginUser, getMe, changePassword, forgotPassword, resetPassword, updateProfilePhoto, testEmail }  from '../controllers/authController.js';
 import { protect }  from '../middleware/authMiddleware.js';
 import { uploadPhoto } from '../middleware/uploadMiddleware.js';
 
@@ -10,5 +10,6 @@ router.put("/change-password", protect, changePassword);
 router.post("/forgot-password", forgotPassword);
 router.post("/reset-password/:token", resetPassword);
 router.post("/me/photo", protect, uploadPhoto, updateProfilePhoto);
+router.post("/test-email", testEmail);
 
 export default router;
