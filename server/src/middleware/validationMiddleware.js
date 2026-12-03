@@ -11,10 +11,17 @@ const validate = (schema, source = "body") => (req, res, next) => {
     schema.parse(dataToValidate);
     next();
   } catch (error) {
-    const formattedErrors = error.errors.map((err) => ({
-      field: err.path.join("."),
-      message: err.message,
+    // Zod 4 removed `error.errors`; use `error.issues`. Unions carry their own
+    // message (e.g. "Invalid date format"), so use the issues as-is.
+    const issues = Array.isArray(error?.issues) ? error.issues : [];
+    const formattedErrors = issues.map((issue) => ({
+      field: Array.isArray(issue.path) ? issue.path.join(".") : "",
+      message: issue.message,
     }));
+
+    if (formattedErrors.length === 0) {
+      return errorResponse(res, "Invalid request data", "VALIDATION_ERROR", 400);
+    }
 
     return errorResponse(
       res,
