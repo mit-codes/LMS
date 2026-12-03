@@ -1,10 +1,55 @@
-import { upload } from '../config/cloudinary.js';
 import multer from 'multer';
 import XLSX from 'xlsx';
+import { uploadBuffer } from '../utils/cloudinaryUpload.js';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-const uploadPhoto = upload.single("photo");
+const PHOTO_FOLDER = "toptel-skill-academy";
+const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "application/pdf"];
+const photoFileFilter = (req, file, cb) => {
+  const allowedByMime = ALLOWED_PHOTO_TYPES.includes(file.mimetype);
+  const allowedByExt = /\.(pdf|png|jpe?g)$/i.test(file.originalname);
+  if (allowedByMime || allowedByExt) {
+    return cb(null, true);
+  }
+  cb(new Error("Only PDF, PNG, JPG or JPEG files are allowed"));
+};
+
+const photoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: photoFileFilter,
+});
+
+const isPdfFile = (file) =>
+  file.mimetype === "application/pdf" ||
+  file.originalname.toLowerCase().endsWith(".pdf");
+
+// Upload the in-memory buffer to Cloudinary and expose the result on req.file
+// using the same fields the old multer-storage-cloudinary adapter provided
+// (`path` = secure_url, `filename` = public_id), so controllers are unchanged.
+const uploadPhotoToCloudinary = async (req, res, next) => {
+  if (!req.file) return next();
+
+  try {
+    const result = await uploadBuffer(req.file.buffer, {
+      folder: PHOTO_FOLDER,
+      resource_type: isPdfFile(req.file) ? "raw" : "image",
+    });
+    req.file.path = result.secure_url;
+    req.file.filename = result.public_id;
+    req.file.cloudinary = result;
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+const uploadPhoto = [photoUpload.single("photo"), uploadPhotoToCloudinary];
+
+// Memory-only single upload for routes that upload to Cloudinary themselves
+// (e.g. the profile photo route, which has the user id available).
+const uploadPhotoBuffer = photoUpload.single("photo");
 
 // Documents are uploaded with memory storage and then pushed to Cloudinary via
 // uploader.upload_stream directly (same proven path as fee receipts). The
@@ -25,7 +70,6 @@ const documentUpload = multer({
   fileFilter: documentFileFilter,
 });
 const uploadDocument = documentUpload.single("document");
-const uploadMultiple = upload.array("files", 5);
 
 const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_SIZE } });
 const uploadCsv = csvUpload.single("file");
@@ -53,4 +97,11 @@ const handleUploadError = (err, req, res, next) => {
   next();
 };
 
-export { uploadPhoto, uploadDocument, uploadMultiple, uploadCsv, uploadExcel, handleUploadError };
+export {
+  uploadPhoto,
+  uploadPhotoBuffer,
+  uploadDocument,
+  uploadCsv,
+  uploadExcel,
+  handleUploadError,
+};

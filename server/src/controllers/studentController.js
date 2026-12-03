@@ -2,6 +2,7 @@ import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import XLSX from 'xlsx';
 import { cloudinary } from '../config/cloudinary.js';
+import { uploadBuffer, assertSafeCloudinaryParam } from '../utils/cloudinaryUpload.js';
 import User from '../models/User.js';
 import Student from '../models/Student.js';
 import Course from '../models/Course.js';
@@ -268,18 +269,9 @@ const uploadStudentDocument = asyncHandler(async (req, res) => {
 
   let uploadResult;
   try {
-    uploadResult = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: "toptel-skill-academy",
-          resource_type: isPdf ? "raw" : "image",
-        },
-        (err, result) => {
-          if (err) reject(err);
-          else resolve(result);
-        }
-      );
-      stream.end(req.file.buffer);
+    uploadResult = await uploadBuffer(req.file.buffer, {
+      folder: "toptel-skill-academy",
+      resource_type: isPdf ? "raw" : "image",
     });
   } catch (err) {
     console.error("[DOCUMENT UPLOAD ERROR]", err);
@@ -322,8 +314,8 @@ const deleteStudentDocument = asyncHandler(async (req, res) => {
     try {
       const basename = doc.publicId.split("/").pop();
       await cloudinary.uploader.rename(
-        doc.publicId,
-        `toptel-skill-academy/deleted-docs/${basename}`,
+        assertSafeCloudinaryParam("public_id", doc.publicId),
+        assertSafeCloudinaryParam("public_id", `toptel-skill-academy/deleted-docs/${basename}`),
         { resource_type: getCloudinaryResourceType(doc.url) }
       );
     } catch (err) {

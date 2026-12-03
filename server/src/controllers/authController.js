@@ -3,7 +3,7 @@ import jwt  from 'jsonwebtoken';
 import asyncHandler  from 'express-async-handler';
 import User  from '../models/User.js';
 import Student from '../models/Student.js';
-import { cloudinary } from '../config/cloudinary.js';
+import { uploadBuffer } from '../utils/cloudinaryUpload.js';
 import { successResponse, errorResponse }  from '../utils/apiResponse.js';
 import { sendPasswordResetEmail }  from '../utils/email.js';
 
@@ -190,16 +190,10 @@ const updateProfilePhoto = asyncHandler(async (req, res) => {
   // Upload to Cloudinary
   let photoUrl;
   try {
-    const uploadResult = await new Promise((resolve, reject) => {
-      cloudinary.uploader
-        .upload_stream(
-          { folder: "toptel-profiles", resource_type: "image", public_id: `user-${user._id}` },
-          (err, result) => {
-            if (err) reject(err);
-            else resolve(result);
-          }
-        )
-        .end(req.file.buffer);
+    const uploadResult = await uploadBuffer(req.file.buffer, {
+      folder: "toptel-profiles",
+      resource_type: "image",
+      public_id: `user-${user._id}`,
     });
     photoUrl = uploadResult.secure_url;
   } catch (error) {

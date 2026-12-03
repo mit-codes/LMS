@@ -7,6 +7,7 @@ import Student from '../models/Student.js';
 import { generateReceiptNo } from '../utils/generateStudentId.js';
 import generateReceiptPDF from '../utils/generateReceipt.js';
 import { cloudinary } from '../config/cloudinary.js';
+import { uploadBuffer, assertSafeCloudinaryParam } from '../utils/cloudinaryUpload.js';
 import { successResponse, errorResponse, listResponse } from '../utils/apiResponse.js';
 import { notifyStudent, notifyAdmins } from '../utils/createNotification.js';
 
@@ -176,16 +177,12 @@ const recordPayment = asyncHandler(async (req, res) => {
       installmentNumber: installment.installmentNumber,
     });
 
-    const uploadResult = await new Promise((resolve, reject) => {
-      cloudinary.uploader
-        .upload_stream(
-          { folder: "toptel-receipts", resource_type: "image", public_id: receiptNo, format: "pdf", type: "upload" },
-          (err, result) => {
-            if (err) reject(err);
-            else resolve(result);
-          }
-        )
-        .end(pdfBuffer);
+    const uploadResult = await uploadBuffer(pdfBuffer, {
+      folder: "toptel-receipts",
+      resource_type: "image",
+      public_id: assertSafeCloudinaryParam("public_id", receiptNo),
+      format: "pdf",
+      type: "upload",
     });
     receiptUrl = getSignedReceiptUrl(uploadResult);
   } catch (error) {
@@ -310,16 +307,12 @@ const downloadReceipt = asyncHandler(async (req, res) => {
 
     if (!isDeliverableReceiptUrl(payment.receiptUrl)) {
       try {
-        const uploadResult = await new Promise((resolve, reject) => {
-          cloudinary.uploader
-            .upload_stream(
-              { folder: "toptel-receipts", resource_type: "image", public_id: payment.receiptNo, format: "pdf", type: "upload" },
-              (err, result) => {
-                if (err) reject(err);
-                else resolve(result);
-              }
-            )
-            .end(pdfBuffer);
+        const uploadResult = await uploadBuffer(pdfBuffer, {
+          folder: "toptel-receipts",
+          resource_type: "image",
+          public_id: assertSafeCloudinaryParam("public_id", payment.receiptNo),
+          format: "pdf",
+          type: "upload",
         });
         payment.receiptUrl = getSignedReceiptUrl(uploadResult);
         await payment.save();
