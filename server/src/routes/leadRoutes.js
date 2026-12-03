@@ -15,7 +15,7 @@ import {
 } from '../controllers/leadController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { allowOnly } from '../middleware/roleMiddleware.js';
-import { uploadCsv, uploadExcel } from '../middleware/uploadMiddleware.js';
+import { uploadLeadFile, handleUploadError } from '../middleware/uploadMiddleware.js';
 
 import {
   leadCreateSchema,
@@ -28,8 +28,8 @@ router.use(protect, allowOnly("admin"));
 
 router.route("/").get(getAllLeads).post(validate(leadCreateSchema), createLead);
 router.get("/export", exportLeads);
-router.post("/import", uploadCsv, importLeads);
-router.post("/import-excel", uploadExcel, importLeads);
+router.post("/import", uploadLeadFile, handleUploadError, importLeads);
+router.post("/import-excel", uploadLeadFile, handleUploadError, importLeads);
 router
   .route("/:id")
   .get(getLeadById)

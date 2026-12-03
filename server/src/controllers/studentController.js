@@ -1,6 +1,5 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
-import XLSX from 'xlsx';
 import { cloudinary } from '../config/cloudinary.js';
 import { uploadBuffer, assertSafeCloudinaryParam } from '../utils/cloudinaryUpload.js';
 import User from '../models/User.js';

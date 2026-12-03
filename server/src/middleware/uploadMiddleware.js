@@ -1,5 +1,4 @@
 import multer from 'multer';
-import XLSX from 'xlsx';
 import { uploadBuffer } from '../utils/cloudinaryUpload.js';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -71,11 +70,30 @@ const documentUpload = multer({
 });
 const uploadDocument = documentUpload.single("document");
 
-const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_SIZE } });
-const uploadCsv = csvUpload.single("file");
-
-const excelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_SIZE } });
-const uploadExcel = excelUpload.single("file");
+// Lead import: accept only .xlsx or .csv, capped at 2 MB.
+const MAX_LEAD_FILE_SIZE = 2 * 1024 * 1024;
+const LEAD_FILE_EXT = /\.(csv|xlsx)$/i;
+const LEAD_FILE_MIMES = new Set([
+  "text/csv",
+  "application/csv",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/octet-stream",
+]);
+const leadFileFilter = (req, file, cb) => {
+  const extOk = LEAD_FILE_EXT.test(file.originalname || "");
+  const mimeOk = LEAD_FILE_MIMES.has(file.mimetype);
+  if (extOk && mimeOk) {
+    return cb(null, true);
+  }
+  cb(new Error("Only .xlsx or .csv files are allowed"));
+};
+const leadUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_LEAD_FILE_SIZE },
+  fileFilter: leadFileFilter,
+});
+const uploadLeadFile = leadUpload.single("file");
 
 const handleUploadError = (err, req, res, next) => {
   if (err && err.name === "MulterError") {
@@ -101,7 +119,6 @@ export {
   uploadPhoto,
   uploadPhotoBuffer,
   uploadDocument,
-  uploadCsv,
-  uploadExcel,
+  uploadLeadFile,
   handleUploadError,
 };

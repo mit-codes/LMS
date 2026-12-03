@@ -13,6 +13,9 @@ import { successResponse, errorResponse, listResponse } from '../utils/apiRespon
 import { parseCsvToObjects, generateCsv, escapeCsvValue } from '../utils/csv.js';
 import { notifyAdmins } from '../utils/createNotification.js';
 
+const MAX_IMPORT_ROWS = 5000;
+const DANGEROUS_ROW_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 const getAllLeads = asyncHandler(async (req, res) => {
   const { status, source, courseInterested, isConverted, search, dateFrom, dateTo, page = 1, limit = 20 } = req.query;
   const filter = { status: { $ne: "Deleted" } };
@@ -478,8 +481,17 @@ const importLeads = asyncHandler(async (req, res) => {
 
   let leadsData = [];
   const originalName = req.file.originalname || '';
-  
-  if (/\.(xlsx|xls)$/i.test(originalName)) {
+
+  if (/\.xls$/i.test(originalName)) {
+    return errorResponse(
+      res,
+      "Legacy .xls files are not supported. Please save the file as .xlsx or .csv",
+      "VALIDATION_ERROR",
+      400
+    );
+  }
+
+  if (/\.xlsx$/i.test(originalName)) {
     // Handle Excel file
     const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
     const sheetName = workbook.SheetNames[0];
@@ -495,11 +507,23 @@ const importLeads = asyncHandler(async (req, res) => {
     return errorResponse(res, "File is empty or invalid", "VALIDATION_ERROR", 400);
   }
 
-  // Normalize keys to lowercase for consistent handling
+  if (leadsData.length > MAX_IMPORT_ROWS) {
+    return errorResponse(
+      res,
+      `File exceeds the ${MAX_IMPORT_ROWS}-row limit`,
+      "VALIDATION_ERROR",
+      400
+    );
+  }
+
+  // Normalize keys to lowercase for consistent handling. Skip keys that could
+  // pollute Object.prototype when assigning into a plain object.
   leadsData = leadsData.map(row => {
     const normalized = {};
     Object.keys(row).forEach(key => {
-      normalized[key.replace(/^\uFEFF/, '').trim().toLowerCase()] = row[key];
+      const normalizedKey = key.replace(/^\uFEFF/, '').trim().toLowerCase();
+      if (DANGEROUS_ROW_KEYS.has(normalizedKey)) return;
+      normalized[normalizedKey] = row[key];
     });
     return normalized;
   });
