@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Save, Filter, Edit, BookOpen, UserCheck } from 'lucide-react';
+import { Save, Filter, Edit, BookOpen, UserCheck, AlertTriangle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
+import AttendanceAlertsModal from '@/pages/admin/AttendanceAlertsModal';
 import toast from 'react-hot-toast';
 
 export default function AttendanceBoard() {
@@ -21,10 +22,17 @@ export default function AttendanceBoard() {
   const [selectedTopic, setSelectedTopic] = useState('');
   const [selectedFaculty, setSelectedFaculty] = useState('');
   const [topicError, setTopicError] = useState(false);
+  const [showAlertsModal, setShowAlertsModal] = useState(false);
   const queryClient = useQueryClient();
 
   const today = new Date().toISOString().split('T')[0];
   const isPastDate = appliedDate && appliedDate < today;
+
+  const { data: alertsData } = useQuery({
+    queryKey: ['attendance-alerts-count'],
+    queryFn: () => api.get('/attendance/alerts').then(r => r.data),
+  });
+  const alertsCount = alertsData?.length || 0;
 
   const { data: batches } = useQuery({
     queryKey: ['batches'],
@@ -188,9 +196,21 @@ export default function AttendanceBoard() {
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="space-y-5"
     >
-      <div>
-        <h1 className="text-2xl font-display font-bold text-foreground">Daily Attendance Board</h1>
-        <p className="text-sm text-muted-foreground/60">Mark and manage student attendance records for ongoing batches.</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold text-foreground">Daily Attendance Board</h1>
+          <p className="text-sm text-muted-foreground/60">Mark and manage student attendance records for ongoing batches.</p>
+        </div>
+        {alertsCount > 0 && (
+          <Button
+            variant="outline"
+            onClick={() => setShowAlertsModal(true)}
+            className="border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 flex items-center gap-2 shadow-xs"
+          >
+            <AlertTriangle className="w-4 h-4 text-amber-600 animate-pulse" />
+            <span className="font-semibold">{alertsCount} Student{alertsCount !== 1 ? 's' : ''} Below 75% Attendance</span>
+          </Button>
+        )}
       </div>
 
       {/* Filter Bar */}
@@ -201,7 +221,7 @@ export default function AttendanceBoard() {
               <label className="block text-sm font-medium mb-2">Select Batch *</label>
               <Select value={pendingBatch} onChange={(e) => setPendingBatch(e.target.value)}>
                 <option value="">Select a batch...</option>
-                {batches?.map(b => (
+                {batches?.filter(b => b.status === 'Active').map(b => (
                   <option key={b._id} value={b._id}>{b.name}</option>
                 ))}
               </Select>
@@ -331,15 +351,14 @@ export default function AttendanceBoard() {
                                 key={status}
                                 onClick={() => !readOnly && handleStatusChange(studentId, status)}
                                 disabled={readOnly}
-                                className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                                  currentStatus === status
-                                    ? status === 'Present' ? 'bg-green-500 text-white border-green-500'
+                                className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${currentStatus === status
+                                  ? status === 'Present' ? 'bg-green-500 text-white border-green-500'
                                     : status === 'Absent' ? 'bg-red-500 text-white border-red-500'
-                                    : 'bg-orange-500 text-white border-orange-500'
-                                    : readOnly
-                                      ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed'
-                                      : 'border-border text-muted-foreground hover:bg-muted'
-                                }`}
+                                      : 'bg-orange-500 text-white border-orange-500'
+                                  : readOnly
+                                    ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed'
+                                    : 'border-border text-muted-foreground hover:bg-muted'
+                                  }`}
                               >
                                 {status}
                               </button>
@@ -355,7 +374,7 @@ export default function AttendanceBoard() {
           </Card>
 
           {/* Summary Footer */}
-          <Card className="sticky bottom-4">
+          <Card className="sticky bottom-1">
             <CardContent className="p-4">
               <div className="flex items-center justify-between flex-wrap gap-4">
                 <div className="flex items-center gap-6">
@@ -421,6 +440,9 @@ export default function AttendanceBoard() {
           </CardContent>
         </Card>
       )}
+
+      {/* Attendance Low Percentage Alerts Modal */}
+      <AttendanceAlertsModal isOpen={showAlertsModal} onClose={() => setShowAlertsModal(false)} />
     </motion.div>
   );
 }

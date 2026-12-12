@@ -24,5 +24,6 @@ installmentSchema.index({ status: 1 });
 installmentSchema.index({ dueDate: 1 });
 installmentSchema.index({ feeStructureId: 1 });
 installmentSchema.index({ isExtended: 1 });
+installmentSchema.index({ studentId: 1, status: 1, dueDate: 1 });
 
 export default mongoose.model("Installment", installmentSchema);

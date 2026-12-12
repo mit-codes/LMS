@@ -14,6 +14,22 @@ const photoFileFilter = (req, file, cb) => {
   cb(new Error("Only PDF, PNG, JPG or JPEG files are allowed"));
 };
 
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const imageFileFilter = (req, file, cb) => {
+  const allowedByMime = ALLOWED_IMAGE_TYPES.includes(file.mimetype);
+  const allowedByExt = /\.(png|jpe?g|webp)$/i.test(file.originalname);
+  if (allowedByMime && allowedByExt) {
+    return cb(null, true);
+  }
+  cb(new Error("Only PNG, JPG, JPEG or WEBP images are allowed"));
+};
+
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: imageFileFilter,
+});
+
 const photoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_SIZE },
@@ -48,7 +64,7 @@ const uploadPhoto = [photoUpload.single("photo"), uploadPhotoToCloudinary];
 
 // Memory-only single upload for routes that upload to Cloudinary themselves
 // (e.g. the profile photo route, which has the user id available).
-const uploadPhotoBuffer = photoUpload.single("photo");
+const uploadPhotoBuffer = imageUpload.single("photo");
 
 // Documents are uploaded with memory storage and then pushed to Cloudinary via
 // uploader.upload_stream directly (same proven path as fee receipts). The

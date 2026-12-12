@@ -527,13 +527,13 @@ export default function CoursesBatches() {
         document.body
       )}
 
-      {/* Delete Course Confirmation */}
+      {/* Delete / Archive Course Confirmation */}
       <ConfirmDialog
         open={!!deletingCourse}
         onOpenChange={(open) => { if (!open) setDeletingCourse(null); }}
-        title="Delete Course"
-        description={<>Are you sure you want to delete <strong>{deletingCourse?.name}</strong>? This will also affect any batches using this course.</>}
-        confirmLabel="Delete"
+        title="Archive Course"
+        description={<>Are you sure you want to archive <strong>{deletingCourse?.name}</strong>? This action will soft-delete the course.</>}
+        confirmLabel="Archive Course"
         variant="destructive"
         icon={Trash2}
         onConfirm={() => deleteCourseMutation.mutate(deletingCourse._id)}

@@ -27,7 +27,7 @@ function SemiCircleProgress({ value = 0, size = 120, strokeWidth = 10, className
         <path
           d={`M ${strokeWidth / 2} ${size / 2} A ${radius} ${radius} 0 0 1 ${size - strokeWidth / 2} ${size / 2}`}
           fill="none"
-          stroke="#e8f0ea"
+          stroke="#e2e8f0"
           strokeWidth={strokeWidth}
           strokeLinecap="round"
         />
@@ -43,8 +43,8 @@ function SemiCircleProgress({ value = 0, size = 120, strokeWidth = 10, className
         />
         <defs>
           <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#235347" />
-            <stop offset="100%" stopColor="#8eb69b" />
+            <stop offset="0%" stopColor="#f59e0b" />
+            <stop offset="100%" stopColor="#fbbf24" />
           </linearGradient>
         </defs>
       </svg>

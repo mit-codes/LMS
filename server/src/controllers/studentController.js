@@ -1,7 +1,7 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import { cloudinary } from '../config/cloudinary.js';
-import { uploadBuffer, assertSafeCloudinaryParam } from '../utils/cloudinaryUpload.js';
+import { uploadBuffer, assertSafeCloudinaryParam, destroyCloudinaryAsset } from '../utils/cloudinaryUpload.js';
 import User from '../models/User.js';
 import Student from '../models/Student.js';
 import Course from '../models/Course.js';
@@ -81,13 +81,50 @@ const updateStudent = asyncHandler(async (req, res) => {
     if (req.body[field] !== undefined) updateData[field] = req.body[field];
   });
 
-  const student = await Student.findByIdAndUpdate(req.params.id, updateData, {
-    new: true,
-    runValidators: true,
-  });
-
+  const student = await Student.findById(req.params.id);
   if (!student) {
     return errorResponse(res, "Student not found", "NOT_FOUND", 404);
+  }
+
+  if (updateData.email !== undefined) {
+    const email = (updateData.email || '').trim().toLowerCase() || null;
+    if (email) {
+      const duplicateStudent = await Student.findOne({ email, _id: { $ne: student._id } });
+      if (duplicateStudent) {
+        return errorResponse(res, "A student with this email already exists", "DUPLICATE", 400);
+      }
+      const duplicateUser = await User.findOne({ email, _id: { $ne: student.userId } });
+      if (duplicateUser) {
+        return errorResponse(res, "This email is already used by another account", "DUPLICATE", 400);
+      }
+    }
+    updateData.email = email;
+  }
+
+  const previousEmail = student.email;
+  const previousName = student.name;
+
+  Object.assign(student, updateData);
+  await student.save();
+
+  // Keep the login identity (User) in sync so password reset and login use the
+  // same address the admin sees on the student profile.
+  if (student.userId) {
+    const userUpdate = {};
+    if (updateData.email) userUpdate.email = updateData.email;
+    if (updateData.name !== undefined) userUpdate.name = updateData.name;
+
+    if (Object.keys(userUpdate).length > 0) {
+      try {
+        await User.findByIdAndUpdate(student.userId, userUpdate, { runValidators: true });
+      } catch (err) {
+        student.email = previousEmail;
+        student.name = previousName;
+        await student.save();
+        console.error("[STUDENT UPDATE] Failed to sync User account:", err.message);
+        return errorResponse(res, "Failed to update the linked login account", "SERVER_ERROR", 500);
+      }
+    }
   }
 
   return successResponse(res, "Student updated successfully", student);
@@ -255,7 +292,16 @@ const uploadStudentDocument = asyncHandler(async (req, res) => {
     return errorResponse(res, "Student not found", "NOT_FOUND", 404);
   }
 
-  if (student.documents.length >= MAX_DOCUMENTS) {
+  // Backward compatibility: older clients upload the profile photo as a
+  // "Photo" document. Treat it as the avatar and do not count it toward the
+  // document limit.
+  const isProfilePhoto = /^photo$/i.test(docType.trim());
+
+  const documentCount = student.documents.filter(
+    (doc) => !/^photo$/i.test((doc.docType || "").trim())
+  ).length;
+
+  if (!isProfilePhoto && documentCount >= MAX_DOCUMENTS) {
     return errorResponse(res, `Maximum ${MAX_DOCUMENTS} documents allowed per student`, "VALIDATION_ERROR", 400);
   }
 
@@ -282,6 +328,8 @@ const uploadStudentDocument = asyncHandler(async (req, res) => {
     );
   }
 
+  const previousPhotoPublicId = student.photoPublicId;
+
   student.documents.push({
     docType,
     originalName: req.file.originalname,
@@ -290,7 +338,23 @@ const uploadStudentDocument = asyncHandler(async (req, res) => {
     uploadedAt: new Date(),
   });
 
+  if (isProfilePhoto) {
+    student.photo = uploadResult.secure_url;
+    student.photoPublicId = uploadResult.public_id;
+  }
+
   await student.save();
+
+  if (isProfilePhoto && student.userId) {
+    await User.findByIdAndUpdate(student.userId, {
+      photo: uploadResult.secure_url,
+      photoPublicId: uploadResult.public_id,
+    });
+  }
+
+  if (isProfilePhoto && previousPhotoPublicId && previousPhotoPublicId !== uploadResult.public_id) {
+    await destroyCloudinaryAsset(previousPhotoPublicId, "image");
+  }
 
   return successResponse(res, "Document uploaded successfully", student.documents);
 });
@@ -327,7 +391,33 @@ const deleteStudentDocument = asyncHandler(async (req, res) => {
     }
   }
 
+  const isPhotoDoc = /^photo$/i.test((doc.docType || "").trim());
+  const wasProfilePhoto = isPhotoDoc && (
+    doc.url === student.photo ||
+    (doc.publicId && doc.publicId === student.photoPublicId) ||
+    !student.photo
+  );
+
   student.documents.pull(req.params.docId);
+
+  // If the deleted document was the avatar, fall back to another Photo
+  // document (legacy) or clear the avatar and keep Student/User in sync.
+  if (wasProfilePhoto) {
+    const nextPhotoDoc = student.documents
+      .filter((d) => /^photo$/i.test((d.docType || "").trim()) && d.url)
+      .pop();
+
+    student.photo = nextPhotoDoc?.url || null;
+    student.photoPublicId = nextPhotoDoc?.publicId || null;
+
+    if (student.userId) {
+      await User.findByIdAndUpdate(student.userId, {
+        photo: student.photo,
+        photoPublicId: student.photoPublicId,
+      });
+    }
+  }
+
   await student.save();
 
   return successResponse(res, "Document deleted successfully", student.documents);
@@ -338,20 +428,65 @@ const uploadStudentPhoto = asyncHandler(async (req, res) => {
     return errorResponse(res, "No file uploaded", "VALIDATION_ERROR", 400);
   }
 
+  if (!req.file.mimetype?.startsWith("image/")) {
+    return errorResponse(res, "Profile photo must be an image", "VALIDATION_ERROR", 400);
+  }
+
   const student = await Student.findById(req.params.id);
 
   if (!student) {
     return errorResponse(res, "Student not found", "NOT_FOUND", 404);
   }
 
-  student.photo = req.file.path;
-  await student.save();
-
-  if (student.userId) {
-    await User.findByIdAndUpdate(student.userId, { photo: req.file.path });
+  let uploadResult;
+  try {
+    uploadResult = await uploadBuffer(req.file.buffer, {
+      folder: "toptel-skill-academy/profile-photos",
+      public_id: `student-${student._id}-${Date.now()}`,
+      resource_type: "image",
+      invalidate: true,
+    });
+  } catch (err) {
+    console.error("[PROFILE PHOTO UPLOAD ERROR]", err);
+    return errorResponse(
+      res,
+      err?.error?.message || err?.message || "Failed to upload profile photo",
+      "CLOUDINARY_ERROR",
+      502
+    );
   }
 
-  return successResponse(res, "Photo uploaded successfully", { photo: student.photo });
+  const previousPhotoPublicId = student.photoPublicId;
+  const previousPhoto = student.photo;
+
+  try {
+    student.photo = uploadResult.secure_url;
+    student.photoPublicId = uploadResult.public_id;
+    await student.save();
+
+    if (student.userId) {
+      await User.findByIdAndUpdate(student.userId, {
+        photo: uploadResult.secure_url,
+        photoPublicId: uploadResult.public_id,
+      });
+    }
+  } catch (err) {
+    // Roll back the orphaned Cloudinary asset and the in-memory document.
+    student.photo = previousPhoto;
+    student.photoPublicId = previousPhotoPublicId;
+    await destroyCloudinaryAsset(uploadResult.public_id, "image");
+    console.error("[PROFILE PHOTO SAVE ERROR]", err);
+    return errorResponse(res, "Failed to save profile photo", "SERVER_ERROR", 500);
+  }
+
+  if (previousPhotoPublicId && previousPhotoPublicId !== uploadResult.public_id) {
+    await destroyCloudinaryAsset(previousPhotoPublicId, "image");
+  }
+
+  return successResponse(res, "Photo uploaded successfully", {
+    photo: student.photo,
+    photoPublicId: student.photoPublicId,
+  });
 });
 
 const getStudentAttendanceSummary = asyncHandler(async (req, res) => {

@@ -26,7 +26,7 @@ const Avatar = forwardRef(({ className, src, alt, fallback, size = "default", ..
       {src ? (
         <img src={src} alt={alt} className="aspect-square h-full w-full object-cover" />
       ) : (
-        <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-forest-700 to-forest-900 text-white font-semibold">
+        <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-[#0f1117] to-[#1e2029] text-amber-400 font-bold border border-amber-500/30">
           {initials}
         </div>
       )}

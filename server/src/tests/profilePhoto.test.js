@@ -13,6 +13,7 @@ const uploadBufferMock = jest.fn(async () => ({
 jest.unstable_mockModule('../utils/cloudinaryUpload.js', () => ({
   uploadBuffer: uploadBufferMock,
   assertSafeCloudinaryParam: (name, value) => value,
+  destroyCloudinaryAsset: jest.fn(async () => true),
 }));
 
 const PNG_1X1 = Buffer.from(

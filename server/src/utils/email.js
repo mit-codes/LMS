@@ -1,5 +1,15 @@
 import nodemailer from 'nodemailer';
 
+const hasSmtpConfig = Boolean(
+  process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
+);
+
+if (!hasSmtpConfig && process.env.NODE_ENV === 'production') {
+  throw new Error(
+    'SMTP is not configured. Set SMTP_HOST, SMTP_USER and SMTP_PASS before starting in production.'
+  );
+}
+
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: process.env.SMTP_PORT || 587,
@@ -8,7 +18,26 @@ const transporter = nodemailer.createTransport({
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 20000,
 });
+
+/**
+ * Verify the SMTP transport once at startup. Best-effort: logs a clear error
+ * but does not crash the process when the mail server is temporarily down.
+ */
+export const verifyEmailTransport = async () => {
+  if (!hasSmtpConfig || process.env.NODE_ENV === 'test') return { verified: false, devMode: true };
+  try {
+    await transporter.verify();
+    console.log('[EMAIL] SMTP transport verified');
+    return { verified: true };
+  } catch (error) {
+    console.error('[EMAIL] SMTP transport verification failed:', error.message);
+    return { verified: false, error: error.message };
+  }
+};
 
 const getHtmlTemplate = (title, content, actionUrl, actionText) => `
 <!DOCTYPE html>
@@ -71,6 +100,12 @@ export const sendEmail = async ({ to, subject, title, content, actionUrl, action
   };
 
   const hasSmtpConfig = process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS;
+
+  if (!hasSmtpConfig && process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'Email delivery is not configured. Set SMTP_HOST, SMTP_USER and SMTP_PASS.'
+    );
+  }
 
   if (!hasSmtpConfig || process.env.NODE_ENV === 'test') {
     console.log('\n╔══════════════════════════════════════════════════════════════════╗');

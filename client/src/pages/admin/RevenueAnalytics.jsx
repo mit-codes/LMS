@@ -103,84 +103,84 @@ export default function RevenueAnalytics() {
   };
 
   const handleExportCSV = () => {
-      // When no date range, export full year detailed data
-      const exportUrl = `/fees/revenue/detailed?dateFrom=${year}-01-01&dateTo=${year}-12-31`;
-      window.open(exportUrl, '_blank');
-    };
+    // When no date range, export full year detailed data
+    const exportUrl = `/fees/revenue/detailed?dateFrom=${year}-01-01&dateTo=${year}-12-31`;
+    window.open(exportUrl, '_blank');
+  };
 
-    const handleDateRangeExport = async () => {
-          // If no date range selected, export full year
-          const from = dateFrom || `${year}-01-01`;
-          const to = dateTo || `${year}-12-31`;
+  const handleDateRangeExport = async () => {
+    // If no date range selected, export full year
+    const from = dateFrom || `${year}-01-01`;
+    const to = dateTo || `${year}-12-31`;
 
-          // Fetch detailed payment data for the date range
-          try {
-            const response = await api.get(`/fees/revenue/detailed?dateFrom=${from}&dateTo=${to}`);
-            const payments = response.data?.payments || [];
+    // Fetch detailed payment data for the date range
+    try {
+      const response = await api.get(`/fees/revenue/detailed?dateFrom=${from}&dateTo=${to}`);
+      const payments = response.data?.payments || [];
 
-            if (payments.length === 0) {
-              alert('No payment data found for the selected range');
-              return;
-            }
+      if (payments.length === 0) {
+        alert('No payment data found for the selected range');
+        return;
+      }
 
-            // Group payments by month
-            const monthGroups = {};
-            payments.forEach(p => {
-              const date = new Date(p.paymentDate);
-              const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-              if (!monthGroups[monthKey]) {
-                monthGroups[monthKey] = { payments: [], total: 0 };
-              }
-              monthGroups[monthKey].payments.push(p);
-              monthGroups[monthKey].total += p.amount;
-            });
+      // Group payments by month
+      const monthGroups = {};
+      payments.forEach(p => {
+        const date = new Date(p.paymentDate);
+        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        if (!monthGroups[monthKey]) {
+          monthGroups[monthKey] = { payments: [], total: 0 };
+        }
+        monthGroups[monthKey].payments.push(p);
+        monthGroups[monthKey].total += p.amount;
+      });
 
-            // Build CSV with monthly sections and student details
-            // Format: Month	Revenue
-            // Feb-26	55810
-            // date student-name fees-amount installment-num
-            // date student-name fees-amount installment-num
-            // Using tab-delimited for cleaner alignment
-            const rows = ['Month	Revenue'];
+      // Build CSV with monthly sections and student details
+      // Format: Month	Revenue
+      // Feb-26	55810
+      // date student-name fees-amount installment-num
+      // date student-name fees-amount installment-num
+      // Using tab-delimited for cleaner alignment
+      const rows = ['Month	Revenue'];
 
-            Object.keys(monthGroups).sort().forEach(monthKey => {
-              const monthData = monthGroups[monthKey];
-              const [year, month] = monthKey.split('-');
-              const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'short', year: '2-digit' });
+      Object.keys(monthGroups).sort().forEach(monthKey => {
+        const monthData = monthGroups[monthKey];
+        const [year, month] = monthKey.split('-');
+        const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'short', year: '2-digit' });
 
-              // Month header row with total revenue
-              rows.push(`${monthLabel}	${monthData.total}`);
+        // Month header row with total revenue
+        rows.push(`${monthLabel}	${monthData.total}`);
 
-              // Student detail rows under month - format: date student-name fees-amount installment-num
-              monthData.payments.forEach(p => {
-                const student = p.student || {};
-                const paymentDate = new Date(p.paymentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' });
-                const installmentNumber = p.installment?.installmentNumber || 'N/A';
-                rows.push([
-                  paymentDate,
-                  student.name || 'N/A',
-                  p.amount,
-                  installmentNumber
-                ].join('	'));
-              });
+        // Student detail rows under month - format: date student-name fees-amount installment-num
+        monthData.payments.forEach(p => {
+          const student = p.student || {};
+          const paymentDate = new Date(p.paymentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' });
+          const installmentNumber = p.installment?.installmentNumber || 'N/A';
+          rows.push([
+            paymentDate,
+            student.name || 'N/A',
+            p.amount,
+            installmentNumber
+          ].join('	'));
+        });
 
-              // Empty row separator
-              rows.push('');
-            });
+        // Empty row separator
+        rows.push('');
+      });
 
-            const csv = rows.join('\n');
-            const blob = new Blob([csv], { type: 'text/csv' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `revenue-detailed-${from}-to-${to}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-          } catch (error) {
-            console.error('Export failed:', error);
-            alert('Failed to export detailed data');
-          }
-        };
+      const csv = rows.join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `revenue-detailed-${from}-to-${to}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Export failed:', error);
+      alert('Failed to export detailed data');
+    }
+  };
 
   const { data: financialOverview } = useQuery({
     queryKey: ['financial-overview', queryParams],
@@ -208,78 +208,78 @@ export default function RevenueAnalytics() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
+        <Card className="bg-white border border-slate-200/80">
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
-                <IndianRupee className="w-5 h-5 text-green-600" />
+              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center">
+                <IndianRupee className="w-5 h-5 text-amber-600" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Total Income (Fees)</p>
-                <p className="text-xl font-bold text-green-700">{formatCurrency(financialOverview?.totalIncome || revenueData?.revenueThisYear || 0)}</p>
+                <p className="text-xs text-slate-500 font-medium">Total Income (Fees)</p>
+                <p className="text-xl font-bold text-amber-700">{formatCurrency(financialOverview?.totalIncome || revenueData?.revenueThisYear || 0)}</p>
               </div>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-white border border-slate-200/80">
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-red-600" />
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/60 flex items-center justify-center">
+                <Calendar className="w-5 h-5 text-rose-600" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Total Expenses</p>
-                <p className="text-xl font-bold text-red-600">{formatCurrency(financialOverview?.totalExpenses || 0)}</p>
+                <p className="text-xs text-slate-500 font-medium">Total Expenses</p>
+                <p className="text-xl font-bold text-rose-600">{formatCurrency(financialOverview?.totalExpenses || 0)}</p>
               </div>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-white border border-slate-200/80">
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center">
                 <TrendingUp className="w-5 h-5 text-emerald-600" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Net Profit / Surplus</p>
-                <p className={`text-xl font-bold ${(financialOverview?.netProfit || 0) >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                <p className="text-xs text-slate-500 font-medium">Net Profit / Surplus</p>
+                <p className={`text-xl font-bold ${(financialOverview?.netProfit || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                   {formatCurrency(financialOverview?.netProfit || 0)}
                 </p>
               </div>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-white border border-slate-200/80">
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
-                <BarChart3 className="w-5 h-5 text-blue-600" />
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200/60 flex items-center justify-center">
+                <BarChart3 className="w-5 h-5 text-indigo-600" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Profit Margin %</p>
-                <p className="text-xl font-bold text-blue-700">{financialOverview?.profitMargin || 0}%</p>
+                <p className="text-xs text-slate-500 font-medium">Profit Margin %</p>
+                <p className="text-xl font-bold text-indigo-700">{financialOverview?.profitMargin || 0}%</p>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
+      <Card className="bg-white border border-slate-200/80">
         <CardHeader>
           <div className="flex items-center justify-between flex-wrap gap-3">
-            <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-primary" />
+            <CardTitle className="flex items-center gap-2 text-slate-900">
+              <BarChart3 className="w-5 h-5 text-amber-500" />
               Revenue Trend
             </CardTitle>
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex bg-surface rounded-lg p-0.5">
+              <div className="flex bg-slate-100 rounded-lg p-0.5 border border-slate-200/60">
                 <button onClick={() => setChartType('bar')}
-                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${chartType === 'bar' ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground'}`}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${chartType === 'bar' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
                 >
                   Bar
                 </button>
                 <button onClick={() => setChartType('line')}
-                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${chartType === 'line' ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground'}`}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${chartType === 'line' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
                 >
                   Line
                 </button>
@@ -287,14 +287,14 @@ export default function RevenueAnalytics() {
 
               {/* Date Range Selector */}
               <div className="flex items-center gap-2">
-                <label className="text-xs text-muted-foreground">From:</label>
+                <label className="text-xs text-slate-500 font-medium">From:</label>
                 <DatePicker
                   value={tempDateFrom}
                   onChange={e => setTempDateFrom(e.target.value)}
                   className="w-40 h-8 text-sm"
                   max={new Date().toISOString().split('T')[0]}
                 />
-                <label className="text-xs text-muted-foreground">To:</label>
+                <label className="text-xs text-slate-500 font-medium">To:</label>
                 <DatePicker
                   value={tempDateTo}
                   onChange={e => setTempDateTo(e.target.value)}
@@ -326,7 +326,7 @@ export default function RevenueAnalytics() {
             <ResponsiveContainer width="100%" height={350}>
               {chartType === 'bar' ? (
                 <BarChart data={financialOverview?.monthlyComparison || chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2ebe5" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
                   <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
                   <Tooltip
@@ -334,10 +334,10 @@ export default function RevenueAnalytics() {
                       `₹${Number(value).toLocaleString('en-IN')}`,
                       name === 'income' ? 'Fee Revenue' : name === 'expense' ? 'Expenses' : name
                     ]}
-                    contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                    contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', background: '#ffffff' }}
                   />
-                  <Bar dataKey="income" name="Fee Revenue" fill="#235347" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="expense" name="Expenses" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="income" name="Fee Revenue" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expense" name="Expenses" fill="#6366f1" radius={[4, 4, 0, 0]} />
                 </BarChart>
               ) : (
                 <LineChart data={financialOverview?.monthlyComparison || chartData}>
@@ -349,15 +349,15 @@ export default function RevenueAnalytics() {
                       `₹${Number(value).toLocaleString('en-IN')}`,
                       name === 'income' ? 'Fee Revenue' : name === 'expense' ? 'Expenses' : name
                     ]}
-                    contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                    contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', background: '#ffffff' }}
                   />
-                  <Line type="monotone" dataKey="income" name="Fee Revenue" stroke="#235347" strokeWidth={2.5} dot={{ fill: '#235347', r: 4 }} />
-                  <Line type="monotone" dataKey="expense" name="Expenses" stroke="#dc2626" strokeWidth={2.5} dot={{ fill: '#dc2626', r: 4 }} />
+                  <Line type="monotone" dataKey="income" name="Fee Revenue" stroke="#f59e0b" strokeWidth={2.5} dot={{ fill: '#f59e0b', r: 4 }} />
+                  <Line type="monotone" dataKey="expense" name="Expenses" stroke="#6366f1" strokeWidth={2.5} dot={{ fill: '#6366f1', r: 4 }} />
                 </LineChart>
               )}
             </ResponsiveContainer>
           ) : (
-            <div className="h-64 flex items-center justify-center text-muted-foreground">No financial data available for selected period</div>
+            <div className="h-64 flex items-center justify-center text-slate-400">No financial data available for selected period</div>
           )}
         </CardContent>
       </Card>

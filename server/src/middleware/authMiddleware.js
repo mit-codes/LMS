@@ -29,6 +29,18 @@ const protect = asyncHandler(async (req, res, next) => {
       });
     }
 
+    // Invalidate tokens issued before the last password reset/change.
+    if (
+      user.passwordChangedAt &&
+      decoded.iat &&
+      decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime() - 1000
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired. Please log in again.",
+      });
+    }
+
     req.user = user;
     next();
   } catch (error) {

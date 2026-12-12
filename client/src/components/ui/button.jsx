@@ -8,17 +8,17 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-soft hover:bg-primary-hover hover:shadow-elevated",
+        default: "bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold shadow-soft hover:shadow-glow hover:-translate-y-0.5 active:translate-y-0",
         outline:
-          "border-border/60 bg-white hover:bg-muted/50 hover:text-foreground hover:border-border",
+          "border-border/60 bg-white hover:bg-amber-50 hover:text-amber-900 hover:border-amber-400/40",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "bg-amber-100 text-amber-900 hover:bg-amber-200/80 font-semibold",
         ghost:
-          "hover:bg-muted/50 hover:text-foreground",
+          "hover:bg-amber-500/10 hover:text-amber-700 font-medium",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20",
-        link: "text-primary underline-offset-4 hover:underline",
-        accent: "bg-accent text-accent-foreground hover:bg-accent/80",
+          "bg-destructive/10 text-destructive hover:bg-destructive/20 font-semibold",
+        link: "text-amber-600 underline-offset-4 hover:underline font-semibold",
+        accent: "bg-[#0f1117] text-amber-400 hover:bg-[#1c1e28] border border-amber-500/30 shadow-sm font-semibold",
       },
       size: {
         default: "h-9 gap-1.5 px-4",

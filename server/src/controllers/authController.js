@@ -3,7 +3,7 @@ import jwt  from 'jsonwebtoken';
 import asyncHandler  from 'express-async-handler';
 import User  from '../models/User.js';
 import Student from '../models/Student.js';
-import { uploadBuffer } from '../utils/cloudinaryUpload.js';
+import { uploadBuffer, destroyCloudinaryAsset } from '../utils/cloudinaryUpload.js';
 import { successResponse, errorResponse }  from '../utils/apiResponse.js';
 import { sendPasswordResetEmail }  from '../utils/email.js';
 
@@ -23,7 +23,16 @@ const loginUser = asyncHandler(async (req, res) => {
   // First try to find by email
   let user = await User.findOne({ email: email.toLowerCase() }).select("+password");
 
-  // If not found by email, try to find by studentId
+  // If not found by email, check the student profile email (legacy accounts can
+  // have a placeholder User.email while Student.email is the real inbox).
+  if (!user) {
+    const studentByEmail = await Student.findOne({ email: email.toLowerCase() });
+    if (studentByEmail?.userId) {
+      user = await User.findById(studentByEmail.userId).select("+password");
+    }
+  }
+
+  // If still not found, try to find by studentId
   if (!user) {
     // Check if the input looks like a student ID (e.g., TSA-2025-001)
     const student = await Student.findOne({ studentId: email });
@@ -58,6 +67,7 @@ const loginUser = asyncHandler(async (req, res) => {
       email: user.email,
       role: user.role,
       studentRef: user.studentRef,
+      photo: user.photo || null,
     },
   });
 });
@@ -90,46 +100,153 @@ const changePassword = asyncHandler(async (req, res) => {
   }
 
   user.password = newPassword;
+  user.passwordChangedAt = new Date();
+  user.resetPasswordToken = undefined;
+  user.resetPasswordExpire = undefined;
   await user.save();
 
   return successResponse(res, "Password changed successfully");
 });
 
-const forgotPassword = asyncHandler(async (req, res) => {
-  const { email } = req.body;
+const PLACEHOLDER_EMAIL_DOMAIN = '@toptel.com';
 
-  if (!email) {
-    return errorResponse(res, "Please provide your email address", "VALIDATION_ERROR", 400);
-  }
+const isPlaceholderEmail = (value) =>
+  typeof value === 'string' && value.trim().toLowerCase().endsWith(PLACEHOLDER_EMAIL_DOMAIN);
 
-  const normalizedEmail = email.toLowerCase();
+const isLocalUrl = (value) => /localhost|127\.0\.0\.1/i.test(value || '');
 
-  // Check User collection first (admins, staff)
-  let user = await User.findOne({ email: normalizedEmail });
+const getClientUrl = (req) => {
+  const configured = (process.env.CLIENT_URL || '').trim().replace(/\/+$/, '');
 
-  // If not found in User, check Student collection (students have separate email field)
-  if (!user) {
-    const student = await Student.findOne({ email: normalizedEmail }).populate('userId');
-    if (student && student.userId) {
-      user = student.userId;
+  // The browser tells us the real frontend origin. Prefer it when CLIENT_URL is
+  // still a localhost value, so a misconfigured deploy does not email broken links.
+  const originHeader = (req?.get?.('origin') || '').trim().replace(/\/+$/, '');
+  const refererOrigin = (() => {
+    try {
+      return req?.get?.('referer') ? new URL(req.get('referer')).origin : '';
+    } catch {
+      return '';
     }
+  })();
+  const requestOrigin = originHeader || refererOrigin;
+
+  if (configured && !(isLocalUrl(configured) && requestOrigin && !isLocalUrl(requestOrigin))) {
+    return configured;
+  }
+  if (requestOrigin && !isLocalUrl(requestOrigin)) {
+    return requestOrigin;
+  }
+  if (process.env.NODE_ENV === 'production') return null;
+  return configured || 'http://localhost:5173';
+};
+
+/**
+ * Resolve a login identity (email or Student ID) to its User and Student.
+ * Student.email is checked before Student ID so a real inbox is preferred.
+ */
+const resolveAccount = async (identifier) => {
+  const trimmed = String(identifier || '').trim();
+  const lower = trimmed.toLowerCase();
+
+  let user = await User.findOne({ email: lower });
+  let student = null;
+
+  if (!user) {
+    student = await Student.findOne({ email: lower });
+    if (student?.userId) user = await User.findById(student.userId);
   }
 
-  // Always return generic message to prevent email enumeration
   if (!user) {
-    return successResponse(res, "If an account with that email exists, a reset link has been sent");
+    student = await Student.findOne({ studentId: trimmed })
+      || await Student.findOne({ studentId: trimmed.toUpperCase() });
+    if (student?.userId) user = await User.findById(student.userId);
+  }
+
+  if (user && !student && user.studentRef) {
+    student = await Student.findById(user.studentRef);
+  }
+
+  return { user, student };
+};
+
+const forgotPassword = asyncHandler(async (req, res) => {
+  const identifier = req.body.identifier || req.body.email;
+
+  if (!identifier) {
+    return errorResponse(res, "Please provide your email or Student ID", "VALIDATION_ERROR", 400);
+  }
+
+  const genericMessage = "If an account with that email or Student ID exists, a reset link has been sent";
+
+  const { user, student } = await resolveAccount(identifier);
+
+  if (!user) {
+    return successResponse(res, genericMessage);
+  }
+
+  // Rate limit repeated requests per account (60 seconds).
+  const freshUser = await User.findById(user._id).select('+lastPasswordResetRequestAt');
+  if (!freshUser) {
+    return successResponse(res, genericMessage);
+  }
+  if (
+    freshUser?.lastPasswordResetRequestAt &&
+    Date.now() - freshUser.lastPasswordResetRequestAt.getTime() < 60 * 1000
+  ) {
+    return successResponse(res, genericMessage);
   }
 
   const resetToken = crypto.randomBytes(32).toString("hex");
-  user.resetPasswordToken = crypto.createHash("sha256").update(resetToken).digest("hex");
-  user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
-  await user.save();
+  freshUser.resetPasswordToken = crypto.createHash("sha256").update(resetToken).digest("hex");
+  freshUser.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
+  freshUser.lastPasswordResetRequestAt = new Date();
+  await freshUser.save();
 
-  const resetUrl = `${process.env.CLIENT_URL || "http://localhost:3000"}/reset-password/${resetToken}`;
+  const clientUrl = getClientUrl(req);
+  if (!clientUrl) {
+    console.error('[FORGOT PASSWORD] CLIENT_URL is not configured; cannot build a reset link');
+    return successResponse(res, genericMessage);
+  }
 
-  await sendPasswordResetEmail(user.email, resetUrl, user.name);
+  // Prefer the student's real inbox over the internal placeholder address.
+  const deliveryEmail = [
+    student?.email,
+    freshUser.email,
+  ].find((candidate) => candidate && !isPlaceholderEmail(candidate));
 
-  return successResponse(res, "If an account with that email exists, a reset link has been sent");
+  if (!deliveryEmail) {
+    console.error(
+      `[FORGOT PASSWORD] No deliverable email for user ${freshUser._id}; ` +
+      'the account only has an internal placeholder address. Reset link not sent.'
+    );
+    return successResponse(res, genericMessage);
+  }
+
+  const resetUrl = `${clientUrl}/reset-password/${resetToken}`;
+
+  try {
+    await sendPasswordResetEmail(deliveryEmail, resetUrl, freshUser.name);
+  } catch (error) {
+    // Never leak delivery failures or whether the account exists.
+    console.error(`[FORGOT PASSWORD] Failed to send reset email to ${deliveryEmail}:`, error.message);
+  }
+
+  return successResponse(res, genericMessage);
+});
+
+const validateResetToken = asyncHandler(async (req, res) => {
+  const hashedToken = crypto.createHash("sha256").update(req.params.token).digest("hex");
+
+  const user = await User.findOne({
+    resetPasswordToken: hashedToken,
+    resetPasswordExpire: { $gt: Date.now() },
+  }).select('_id');
+
+  if (!user) {
+    return errorResponse(res, "Invalid or expired reset token", "INVALID_TOKEN", 400);
+  }
+
+  return successResponse(res, "Reset token is valid", { valid: true });
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
@@ -145,13 +262,14 @@ const resetPassword = asyncHandler(async (req, res) => {
   const user = await User.findOne({
     resetPasswordToken: hashedToken,
     resetPasswordExpire: { $gt: Date.now() },
-  });
+  }).select('+resetPasswordToken +resetPasswordExpire');
 
   if (!user) {
     return errorResponse(res, "Invalid or expired reset token", "INVALID_TOKEN", 400);
   }
 
   user.password = password;
+  user.passwordChangedAt = new Date();
   user.resetPasswordToken = undefined;
   user.resetPasswordExpire = undefined;
   await user.save();
@@ -175,7 +293,7 @@ const testEmail = asyncHandler(async (req, res) => {
   }
 });
 
-export { loginUser, getMe, changePassword, forgotPassword, resetPassword, updateProfilePhoto, testEmail };
+export { loginUser, getMe, changePassword, forgotPassword, validateResetToken, resetPassword, updateProfilePhoto, testEmail };
 
 const updateProfilePhoto = asyncHandler(async (req, res) => {
   if (!req.file) {
@@ -188,27 +306,49 @@ const updateProfilePhoto = asyncHandler(async (req, res) => {
   }
 
   // Upload to Cloudinary
-  let photoUrl;
+  let uploadResult;
   try {
-    const uploadResult = await uploadBuffer(req.file.buffer, {
+    uploadResult = await uploadBuffer(req.file.buffer, {
       folder: "toptel-profiles",
       resource_type: "image",
-      public_id: `user-${user._id}`,
+      public_id: `user-${user._id}-${Date.now()}`,
+      invalidate: true,
     });
-    photoUrl = uploadResult.secure_url;
   } catch (error) {
     console.error("Profile photo upload failed:", error.message);
     return errorResponse(res, "Photo upload failed", "UPLOAD_ERROR", 500);
   }
 
-  // Update user photo
-  user.photo = photoUrl;
-  await user.save();
+  const previousPublicId = user.photoPublicId;
+  const previousPhoto = user.photo;
 
-  // Also update student photo if user is a student
-  if (user.studentRef) {
-    await Student.findByIdAndUpdate(user.studentRef, { photo: photoUrl });
+  try {
+    // Update user photo
+    user.photo = uploadResult.secure_url;
+    user.photoPublicId = uploadResult.public_id;
+    await user.save();
+
+    // Also update student photo if user is a student
+    if (user.studentRef) {
+      await Student.findByIdAndUpdate(user.studentRef, {
+        photo: uploadResult.secure_url,
+        photoPublicId: uploadResult.public_id,
+      });
+    }
+  } catch (error) {
+    user.photo = previousPhoto;
+    user.photoPublicId = previousPublicId;
+    await destroyCloudinaryAsset(uploadResult.public_id, "image");
+    console.error("Profile photo save failed:", error.message);
+    return errorResponse(res, "Photo upload failed", "UPLOAD_ERROR", 500);
   }
 
-  return successResponse(res, "Profile photo updated successfully", { photo: photoUrl });
+  if (previousPublicId && previousPublicId !== uploadResult.public_id) {
+    await destroyCloudinaryAsset(previousPublicId, "image");
+  }
+
+  return successResponse(res, "Profile photo updated successfully", {
+    photo: user.photo,
+    photoPublicId: user.photoPublicId,
+  });
 });

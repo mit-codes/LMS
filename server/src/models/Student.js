@@ -10,6 +10,7 @@ const studentSchema = new mongoose.Schema(
     dob: { type: Date },
     gender: { type: String, enum: ["Male", "Female", "Other"] },
     photo: { type: String },
+    photoPublicId: { type: String },
     mobile: { type: String, required: true },
     whatsapp: { type: String },
     email: { type: String, lowercase: true, unique: true, sparse: true },
@@ -54,6 +55,7 @@ studentSchema.index({ mobile: 1 });
 studentSchema.index({ status: 1 });
 studentSchema.index({ courseId: 1 });
 studentSchema.index({ batchId: 1 });
+studentSchema.index({ courseId: 1, batchId: 1, status: 1 });
 studentSchema.index({ createdAt: -1 });
 
 export default mongoose.model("Student", studentSchema);

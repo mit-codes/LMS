@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Lock, Eye, EyeOff, CheckCircle2, ArrowRight, KeyRound, Sparkles } from 'lucide-react';
+import { Lock, Eye, EyeOff, CheckCircle2, ArrowRight, KeyRound, AlertTriangle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -15,6 +15,24 @@ export default function ResetPasswordPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [tokenStatus, setTokenStatus] = useState(token ? 'checking' : 'invalid');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const validateToken = async () => {
+      try {
+        await api.get(`/auth/reset-password/${token}/validate`);
+        if (!cancelled) setTokenStatus('valid');
+      } catch {
+        if (!cancelled) setTokenStatus('invalid');
+      }
+    };
+
+    if (token) validateToken();
+
+    return () => { cancelled = true; };
+  }, [token]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -118,6 +136,32 @@ export default function ResetPasswordPage() {
                 className="w-full h-12 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
               >
                 Proceed to Login
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : tokenStatus === 'checking' ? (
+            <div className="flex flex-col items-center justify-center py-16 gap-4">
+              <div className="w-10 h-10 border-2 border-amber-500/30 border-t-amber-500 rounded-full animate-spin" />
+              <p className="text-sm text-muted-foreground">Checking your reset link...</p>
+            </div>
+          ) : tokenStatus === 'invalid' ? (
+            <div className="text-center py-8 space-y-6">
+              <div className="w-16 h-16 bg-red-50 border border-red-200 rounded-full flex items-center justify-center mx-auto text-red-600 shadow-md">
+                <AlertTriangle className="w-8 h-8" />
+              </div>
+
+              <div>
+                <h2 className="text-2xl font-display font-bold text-slate-900 mb-2">Link Expired or Invalid</h2>
+                <p className="text-slate-600 text-sm">
+                  This password reset link is no longer valid. Reset links expire after 15 minutes and can only be used once.
+                </p>
+              </div>
+
+              <button
+                onClick={() => navigate('/login')}
+                className="w-full h-12 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
+              >
+                Request a New Link
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

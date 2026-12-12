@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight,
-  LayoutGrid, List, Eye, X, Calendar, Upload, Download, FileSpreadsheet, XCircle
+  LayoutGrid, List, Eye, X, Calendar,
+  XCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api, { getErrorMessage } from '@/lib/api';
@@ -68,19 +69,15 @@ export default function CRMInquiries() {
   const [appliedFilters, setAppliedFilters] = useState({ search: '', status: '', source: '', course: '' });
   const [page, setPage] = useState(1);
   const [showNewLeadModal, setShowNewLeadModal] = useState(false);
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [importFile, setImportFile] = useState(null);
   const [newLead, setNewLead] = useState({ name: '', mobile: '', email: '', whatsapp: '', source: 'Website', courseInterested: '', notes: '' });
+
+
+
   const queryClient = useQueryClient();
 
   const closeNewLeadModal = () => {
     setShowNewLeadModal(false);
     setNewLead({ name: '', mobile: '', email: '', whatsapp: '', source: 'Website', courseInterested: '', notes: '' });
-  };
-
-  const closeImportModal = () => {
-    setShowImportModal(false);
-    setImportFile(null);
   };
 
   const handleApplyFilters = () => {
@@ -96,6 +93,8 @@ export default function CRMInquiries() {
     setAppliedFilters({ search: '', status: '', source: '', course: '' });
     setPage(1);
   };
+
+
 
   const { data: coursesData } = useQuery({
     queryKey: ['courses-list'],
@@ -114,16 +113,6 @@ export default function CRMInquiries() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const importLeadsMutation = useMutation({
-    mutationFn: ({ formData, endpoint }) => api.post(endpoint, formData),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
-      toast.success('Leads imported successfully');
-      closeImportModal();
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
-
   const handleCreateLead = (e) => {
     e.preventDefault();
     if (!newLead.name || !newLead.mobile || !newLead.email || !newLead.source) {
@@ -131,41 +120,6 @@ export default function CRMInquiries() {
       return;
     }
     createLeadMutation.mutate(newLead);
-  };
-
-  const handleImportFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setImportFile(file);
-    }
-  };
-
-  const handleImportLeads = (e) => {
-    e.preventDefault();
-    if (!importFile) {
-      toast.error('Please select a CSV/Excel file');
-      return;
-    }
-    const formData = new FormData();
-    formData.append('file', importFile);
-
-    const isExcel = /\.(xlsx|xls)$/i.test(importFile.name);
-    const endpoint = isExcel ? '/leads/import-excel' : '/leads/import';
-
-    importLeadsMutation.mutate({ formData, endpoint });
-  };
-
-  const downloadTemplate = () => {
-    const headers = ['name', 'mobile', 'whatsapp', 'email', 'gender', 'education', 'city', 'courseInterested', 'source', 'status', 'assignedCounselor', 'notes'];
-    const sampleRow = ['John Doe', '9876543210', '9876543210', 'john@example.com', 'Male', 'B.Tech', 'Mumbai', '', 'Website', 'New', '', ''];
-    const csv = [headers.join(','), sampleRow.join(',')].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'leads-import-template.csv';
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const { data, isLoading } = useQuery({
@@ -267,8 +221,8 @@ export default function CRMInquiries() {
         </CardContent>
       </Card>
 
-      {/* View Toggle + New Inquiry */}
-      <div className="flex items-center justify-between">
+      {/* View Toggle + CSV Export/Import + New Inquiry */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex bg-muted/40 rounded-xl p-1">
           <button
             onClick={() => setView('list')}
@@ -284,9 +238,6 @@ export default function CRMInquiries() {
           </button>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowImportModal(true)}>
-            <Upload className="w-4 h-4 mr-2" /> Import
-          </Button>
           <Button onClick={() => setShowNewLeadModal(true)}>
             <Plus className="w-4 h-4 mr-2" /> New Inquiry
           </Button>
@@ -541,77 +492,6 @@ export default function CRMInquiries() {
         document.body
       )}
 
-      {/* Import Modal */}
-      {createPortal(
-        <AnimatePresence>
-          {showImportModal && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-              onClick={() => closeImportModal()}
-            >
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 8 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 8 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh] overflow-hidden"
-                onClick={e => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between p-6 border-b border-border/30 shrink-0">
-                  <h2 className="text-lg font-heading font-bold">Import Leads</h2>
-                  <button onClick={() => closeImportModal()} className="p-2 rounded-xl hover:bg-muted/50 transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-                <form onSubmit={handleImportLeads} className="p-6 space-y-4 overflow-y-auto">
-                  <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground/70">
-                      Upload a CSV or Excel file with lead data.{" "}
-                      <a href="#" onClick={(e) => { e.preventDefault(); downloadTemplate(); }} className="text-primary hover:underline">
-                        Download template
-                      </a>{" "}
-                      for the correct format.
-                    </p>
-                    <input
-                      type="file"
-                      accept=".csv,.xlsx,.xls"
-                      onChange={handleImportFileChange}
-                      className="sr-only"
-                      id="import-file"
-                      ref={e => e && e.style.display === 'none'}
-                    />
-                    <label htmlFor="import-file" className="flex items-center justify-center w-full h-24 border-2 border-dashed border-border/50 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors">
-                      <FileSpreadsheet className="w-8 h-8 text-muted-foreground/50 mb-2" />
-                      <p className="text-sm text-muted-foreground">Drag & drop or click to select file</p>
-                    </label>
-                    {importFile && (
-                      <div className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-lg">
-                        <div className="flex items-center gap-2">
-                          <FileSpreadsheet className="w-5 h-5 text-green-600" />
-                          <span className="text-sm font-medium text-green-800">{importFile.name}</span>
-                        </div>
-                        <button type="button" onClick={() => setImportFile(null)} className="text-green-600 hover:text-green-800">
-                          <XCircle className="w-4 h-4" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex justify-end gap-3 pt-4 border-t border-border/30">
-                    <Button type="button" variant="outline" onClick={() => closeImportModal()}>Cancel</Button>
-                    <Button type="submit" disabled={importLeadsMutation.isPending || !importFile}>
-                      {importLeadsMutation.isPending ? 'Importing...' : 'Import Leads'}
-                    </Button>
-                  </div>
-                </form>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
     </motion.div>
   );
-}
+}

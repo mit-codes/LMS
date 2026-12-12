@@ -15,14 +15,30 @@ requiredVars.forEach(v => {
   if (!process.env[v]) throw new Error(`Missing required environment variable: ${v}`);
 });
 
+if (process.env.NODE_ENV === 'production') {
+  const clientUrl = (process.env.CLIENT_URL || '').trim();
+  if (!/^https:\/\//i.test(clientUrl) || /localhost|127\.0\.0\.1/i.test(clientUrl)) {
+    throw new Error(
+      'CLIENT_URL must be the public HTTPS origin in production (password reset links use it).'
+    );
+  }
+
+  const corsOrigin = (process.env.CORS_ORIGIN || '').trim();
+  if (corsOrigin && (!/^https?:\/\//i.test(corsOrigin) || /localhost|127\.0\.0\.1/i.test(corsOrigin))) {
+    throw new Error('CORS_ORIGIN must be the public origin in production.');
+  }
+}
+
 import connectDB  from './config/db.js';
 import mainRoutes from './routes/mainRoutes.js';
 import { notFound, errorHandler }  from './middleware/errorMiddleware.js';
 import markOverdueInstallments  from './jobs/markOverdueInstallments.js';
+import { verifyEmailTransport } from './utils/email.js';
 
 if (process.env.NODE_ENV !== 'test') {
   connectDB();
   markOverdueInstallments();
+  verifyEmailTransport();
 }
 
 const app = express();
@@ -63,9 +79,22 @@ if (!isTestEnv) {
     },
   });
   app.use('/api/auth/login', authLimiter);
-  app.use('/api/auth/forgot-password', authLimiter);
   app.use('/api/auth/change-password', authLimiter);
   app.use('/api/auth/reset-password', authLimiter);
+
+  // Password reset requests: separate, tighter limit to prevent mail abuse.
+  const forgotLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: 'Too many reset requests, please try again after 15 minutes',
+      error: 'AUTH_RATE_LIMIT_EXCEEDED',
+    },
+  });
+  app.use('/api/auth/forgot-password', forgotLimiter);
 
   // Student self-service routes: moderate limit
   const studentLimiter = rateLimit({

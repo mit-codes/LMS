@@ -9,10 +9,13 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ["admin", "student"], required: true },
     studentRef: { type: mongoose.Schema.Types.ObjectId, ref: "Student", default: null },
     photo: { type: String, default: null },
+    photoPublicId: { type: String, default: null },
     isActive: { type: Boolean, default: true },
     lastLogin: { type: Date, default: null },
-    resetPasswordToken: { type: String },
-    resetPasswordExpire: { type: Date },
+    resetPasswordToken: { type: String, select: false },
+    resetPasswordExpire: { type: Date, select: false },
+    lastPasswordResetRequestAt: { type: Date, select: false },
+    passwordChangedAt: { type: Date },
   },
   { timestamps: true }
 );

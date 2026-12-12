@@ -1,6 +1,6 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-function Sparkline({ data, color = '#235347', height = 100, width = '100%', dataKey = 'enrollments', nameKey = 'month' }) {
+function Sparkline({ data, color = '#f59e0b', height = 100, width = '100%', dataKey = 'enrollments', nameKey = 'month' }) {
   if (!data || data.length === 0) return null;
 
   const maxValue = Math.max(...data.map(d => d[dataKey]), 1);

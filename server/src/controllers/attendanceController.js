@@ -298,10 +298,19 @@ const getAlerts = asyncHandler(async (req, res) => {
     },
     { $unwind: "$student" },
     {
+      $lookup: {
+        from: "batches",
+        localField: "student.batchId",
+        foreignField: "_id",
+        as: "batch",
+      },
+    },
+    {
       $project: {
+        studentObjectId: "$student._id",
         studentId: "$student.studentId",
         name: "$student.name",
-        batchId: "$student.batchId",
+        batchName: { $ifNull: [{ $arrayElemAt: ["$batch.name", 0] }, "N/A"] },
         mobile: "$student.mobile",
         percentage: { $round: ["$percentage", 1] },
       },

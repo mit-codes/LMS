@@ -88,15 +88,15 @@ export default function AttendanceAlertsModal({ isOpen, onClose }) {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-border/60">
-                  <table className="w-full">
+                <div className="overflow-x-auto rounded-xl border border-border/60">
+                  <table className="w-full min-w-[600px]">
                     <thead>
                       <tr className="border-b border-border/60 bg-muted/30">
-                        {['Student Name', 'Student ID', 'Batch', 'Attendance %', 'Contact'].map(
+                        {['Student Name', 'Student ID', 'Batch', 'Attendance %', 'Contact', 'Action'].map(
                           (h) => (
                             <th
                               key={h}
-                              className="px-4 py-3 text-left text-sm font-medium text-muted-foreground"
+                              className="px-4 py-3 text-left text-sm font-medium text-muted-foreground whitespace-nowrap"
                             >
                               {h}
                             </th>
@@ -107,17 +107,17 @@ export default function AttendanceAlertsModal({ isOpen, onClose }) {
                     <tbody>
                       {students.map((s, i) => (
                         <tr
-                          key={s.studentId || i}
+                          key={s.studentObjectId || s.studentId || i}
                           className="border-b border-border/30 last:border-0 transition-colors hover:bg-muted/20"
                         >
-                          <td className="px-4 py-3 text-sm font-medium text-foreground">
+                          <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">
                             {s.name}
                           </td>
-                          <td className="px-4 py-3 text-sm text-muted-foreground">
+                          <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">
                             {s.studentId}
                           </td>
-                          <td className="px-4 py-3 text-sm text-muted-foreground">
-                            {s.batchId}
+                          <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">
+                            {s.batchName || 'N/A'}
                           </td>
                           <td className="px-4 py-3">
                             <Badge
@@ -130,12 +130,12 @@ export default function AttendanceAlertsModal({ isOpen, onClose }) {
                               {s.percentage}%
                             </Badge>
                           </td>
-                          <td className="px-4 py-3 text-sm text-muted-foreground">
+                          <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">
                             {s.mobile}
                           </td>
                           <td className="px-4 py-3">
                             <Button asChild size="sm" variant="outline">
-                              <Link to={`/admin/students/${s.studentId}`} onClick={onClose}>
+                              <Link to={`/admin/students/${s.studentObjectId}`} onClick={onClose}>
                                 View Student
                               </Link>
                             </Button>

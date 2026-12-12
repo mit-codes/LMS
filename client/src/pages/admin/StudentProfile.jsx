@@ -22,7 +22,7 @@ const statusColors = {
   Dropped: 'destructive',
 };
 
-const DOC_TYPES = ['Aadhaar Card', 'PAN Card', 'Photo', 'Marksheet', 'Certificate', 'Other'];
+const DOC_TYPES = ['Aadhaar Card', 'PAN Card', 'Marksheet', 'Certificate', 'Other'];
 const MAX_DOCS = 5;
 const MAX_DOC_SIZE = 5 * 1024 * 1024;
 
@@ -141,6 +141,34 @@ export default function StudentProfile() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef(null);
+  const photoInputRef = useRef(null);
+
+  const uploadPhotoMutation = useMutation({
+    mutationFn: (formData) => api.post(`/students/${id}/photo`, formData),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['student', id] });
+      queryClient.invalidateQueries({ queryKey: ['students'] });
+      toast.success('Profile photo updated');
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const handlePhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast.error('Please select a PNG, JPG or WEBP image');
+      return;
+    }
+    if (file.size > MAX_DOC_SIZE) {
+      toast.error('File size must be under 5MB');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('photo', file);
+    uploadPhotoMutation.mutate(formData);
+  };
 
   const uploadDocMutation = useMutation({
     mutationFn: (formData) => api.post(`/students/${id}/documents`, formData),
@@ -265,6 +293,10 @@ export default function StudentProfile() {
 
   const getInitials = (name) => name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || '??';
 
+  const visibleDocuments = (student.documents || []).filter(
+    (doc) => !/^photo$/i.test((doc.docType || '').trim())
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -279,16 +311,27 @@ export default function StudentProfile() {
             <div className="flex items-center gap-4">
               <div
                 className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-white text-xl font-bold relative group cursor-pointer overflow-hidden shadow-md"
-                onClick={() => { setDocType('Photo'); setShowUploadModal(true); }}
+                onClick={() => photoInputRef.current?.click()}
                 title="Click to update photo"
               >
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={handlePhotoChange}
+                />
                 {student.photo ? (
                   <img src={student.photo} alt={student.name} className="w-full h-full object-cover" />
                 ) : (
                   getInitials(student.name)
                 )}
                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-semibold">
-                  <Upload className="w-4 h-4" />
+                  {uploadPhotoMutation.isPending ? (
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/40 border-t-white" />
+                  ) : (
+                    <Upload className="w-4 h-4" />
+                  )}
                 </div>
               </div>
               <div>
@@ -985,19 +1028,19 @@ export default function StudentProfile() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between mb-4">
                   <p className="text-xs text-muted-foreground">
-                    {(student?.documents?.length || 0)}/{MAX_DOCS} documents · PDF, PNG, JPG up to 5MB
+                    {visibleDocuments.length}/{MAX_DOCS} documents · PDF, PNG, JPG up to 5MB
                   </p>
                   <Button
                     onClick={() => setShowUploadModal(true)}
-                    disabled={(student?.documents?.length || 0) >= MAX_DOCS}
+                    disabled={visibleDocuments.length >= MAX_DOCS}
                     className="gap-2"
                   >
                     <Upload className="w-4 h-4" />
-                    {(student?.documents?.length || 0) >= MAX_DOCS ? 'Limit Reached' : 'Upload Document'}
+                    {visibleDocuments.length >= MAX_DOCS ? 'Limit Reached' : 'Upload Document'}
                   </Button>
                 </div>
 
-                {!student?.documents?.length ? (
+                {!visibleDocuments.length ? (
                   <div className="p-10 text-center">
                     <FileText className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
                     <p className="text-muted-foreground">No documents uploaded yet.</p>
@@ -1005,13 +1048,17 @@ export default function StudentProfile() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {student.documents.map((d) => (
+                    {visibleDocuments.map((d) => (
                       <div
                         key={d._id}
                         className="flex items-center gap-3 p-3 rounded-xl border border-border/60 hover:bg-muted/30 transition-colors"
                       >
-                        <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                          <FileText className="w-4 h-4 text-primary" />
+                        <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+                          {/\.(png|jpe?g|webp)(\?|$)/i.test(d.url || '') ? (
+                            <img src={d.url} alt={docFileName(d)} className="w-full h-full object-cover" />
+                          ) : (
+                            <FileText className="w-4 h-4 text-primary" />
+                          )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{docFileName(d)}</p>
@@ -1028,7 +1075,7 @@ export default function StudentProfile() {
                           title="Open document in new tab"
                         >
                           <ExternalLink className="w-3.5 h-3.5 text-primary" />
-                          <span>View PDF</span>
+                          <span>{/\.(png|jpe?g|webp)(\?|$)/i.test(d.url || '') ? 'View' : 'View PDF'}</span>
                         </a>
                         <button
                           onClick={() => setConfirmDeleteDoc(d)}

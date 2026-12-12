@@ -254,8 +254,12 @@ export default function StudentDirectory() {
                                 <tr key={student._id} className="border-b border-border/30 hover:bg-muted/20 transition-colors duration-200">
                                   <td className="p-4">
                                     <Link to={`/admin/students/${student._id}`} className="flex items-center gap-3">
-                                      <div className={`w-9 h-9 rounded-full ${getAvatarColor(student.name)} flex items-center justify-center text-white text-xs font-semibold`}>
-                                        {getInitials(student.name)}
+                                      <div className={`w-9 h-9 rounded-full overflow-hidden ${student.photo ? 'bg-muted' : getAvatarColor(student.name)} flex items-center justify-center text-white text-xs font-semibold`}>
+                                        {student.photo ? (
+                                          <img src={student.photo} alt={student.name} className="w-full h-full object-cover" />
+                                        ) : (
+                                          getInitials(student.name)
+                                        )}
                                       </div>
                                       <div>
                                         <p className="font-medium text-sm">{student.name}</p>

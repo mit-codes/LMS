@@ -1,48 +1,66 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import AdminLayout from '@/components/layout/AdminLayout';
 import StudentLayout from '@/components/layout/StudentLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import LoginPage from '@/pages/Login';
-import HomePage from '@/pages/HomePage';
-import NotFound from '@/pages/NotFound';
 
-// Admin Pages
-import AdminDashboard from '@/pages/admin/Dashboard';
-import CRMInquiries from '@/pages/admin/CRMInquiries';
-import LeadDetail from '@/pages/admin/LeadDetail';
-import StudentDirectory from '@/pages/admin/StudentDirectory';
-import StudentProfile from '@/pages/admin/StudentProfile';
-import CoursesBatches from '@/pages/admin/CoursesBatches';
-import BatchDetail from '@/pages/admin/BatchDetail';
-import FacultyDirectory from '@/pages/admin/FacultyDirectory';
-import AttendanceBoard from '@/pages/admin/AttendanceBoard';
-import FeeManagement from '@/pages/admin/FeeManagement';
-import ExpenseManagement from '@/pages/admin/ExpenseManagement';
-import RevenueAnalytics from '@/pages/admin/RevenueAnalytics';
-import AdminSettings from '@/pages/admin/Settings';
+// Lazy Loaded Core Pages
+const LoginPage = lazy(() => import('@/pages/Login'));
+const ResetPasswordPage = lazy(() => import('@/pages/ResetPassword'));
+const HomePage = lazy(() => import('@/pages/HomePage'));
+const NotFound = lazy(() => import('@/pages/NotFound'));
 
-// Student Pages
-import StudentDashboard from '@/pages/student/Dashboard';
-import StudentMyProfile from '@/pages/student/MyProfile';
-import StudentAttendance from '@/pages/student/Attendance';
-import StudentFees from '@/pages/student/FeesLedger';
-import StudentSchedule from '@/pages/student/BatchSchedule';
+// Lazy Loaded Admin Pages
+const AdminDashboard = lazy(() => import('@/pages/admin/Dashboard'));
+const CRMInquiries = lazy(() => import('@/pages/admin/CRMInquiries'));
+const LeadDetail = lazy(() => import('@/pages/admin/LeadDetail'));
+const StudentDirectory = lazy(() => import('@/pages/admin/StudentDirectory'));
+const StudentProfile = lazy(() => import('@/pages/admin/StudentProfile'));
+const CoursesBatches = lazy(() => import('@/pages/admin/CoursesBatches'));
+const BatchDetail = lazy(() => import('@/pages/admin/BatchDetail'));
+const FacultyDirectory = lazy(() => import('@/pages/admin/FacultyDirectory'));
+const AttendanceBoard = lazy(() => import('@/pages/admin/AttendanceBoard'));
+const FeeManagement = lazy(() => import('@/pages/admin/FeeManagement'));
+const ExpenseManagement = lazy(() => import('@/pages/admin/ExpenseManagement'));
+const RevenueAnalytics = lazy(() => import('@/pages/admin/RevenueAnalytics'));
+const AdminSettings = lazy(() => import('@/pages/admin/Settings'));
+
+// Lazy Loaded Student Pages
+const StudentDashboard = lazy(() => import('@/pages/student/Dashboard'));
+const StudentMyProfile = lazy(() => import('@/pages/student/MyProfile'));
+const StudentAttendance = lazy(() => import('@/pages/student/Attendance'));
+const StudentFees = lazy(() => import('@/pages/student/FeesLedger'));
+const StudentSchedule = lazy(() => import('@/pages/student/BatchSchedule'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      staleTime: 1000 * 60 * 3, // 3 minutes cache
+      gcTime: 1000 * 60 * 10, // 10 minutes garbage collection
       retry: 1,
       refetchOnWindowFocus: false,
     },
   },
 });
 
+function PageSpinner() {
+  return (
+    <div className="flex items-center justify-center min-h-[300px] h-full w-full">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-8 h-8 border-3 border-amber-500/30 border-t-amber-500 rounded-full animate-spin" />
+      </div>
+    </div>
+  );
+}
+
 function AnimatedRoutes() {
   return (
+    <Suspense fallback={<PageSpinner />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/" element={<HomePage />} />
 
         {/* Admin Routes */}
@@ -54,6 +72,7 @@ function AnimatedRoutes() {
             </ProtectedRoute>
           }
         >
+          <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="crm" element={<CRMInquiries />} />
           <Route path="crm/:id" element={<LeadDetail />} />
@@ -78,6 +97,7 @@ function AnimatedRoutes() {
             </ProtectedRoute>
           }
         >
+          <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<StudentDashboard />} />
           <Route path="profile" element={<StudentMyProfile />} />
           <Route path="attendance" element={<StudentAttendance />} />
@@ -87,6 +107,7 @@ function AnimatedRoutes() {
 
         <Route path="*" element={<NotFound />} />
       </Routes>
+    </Suspense>
   );
 }
 

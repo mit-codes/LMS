@@ -48,6 +48,7 @@ leadSchema.index({ mobile: 1 });
 leadSchema.index({ status: 1 });
 leadSchema.index({ source: 1 });
 leadSchema.index({ isConverted: 1 });
+leadSchema.index({ status: 1, source: 1, createdAt: -1 });
 leadSchema.index({ createdAt: -1 });
 
 export default mongoose.model("Lead", leadSchema);

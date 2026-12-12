@@ -114,6 +114,7 @@ export default function LeadDetail() {
     mutationFn: (data) => api.put(`/leads/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['lead', id] });
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
       toast.success('Lead updated successfully');
       setShowEditModal(false);
     },
@@ -173,7 +174,24 @@ export default function LeadDetail() {
 
   const handleEditLead = (e) => {
     e.preventDefault();
-    updateLeadMutation.mutate(editLead);
+
+    const payload = {};
+    Object.entries(editLead).forEach(([key, rawValue]) => {
+      const value = typeof rawValue === 'string' ? rawValue.trim() : rawValue;
+      if (value !== undefined) payload[key] = value;
+    });
+
+    if (!payload.name || !payload.mobile) {
+      toast.error('Name and mobile are required');
+      return;
+    }
+
+    if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+      toast.error('Please enter a valid email address');
+      return;
+    }
+
+    updateLeadMutation.mutate(payload);
   };
 
   const handleScheduleDemo = (e) => {
@@ -233,8 +251,13 @@ export default function LeadDetail() {
       mobile: lead?.mobile || '',
       email: lead?.email || '',
       whatsapp: lead?.whatsapp || '',
+      gender: lead?.gender || '',
+      education: lead?.education || '',
+      city: lead?.city || '',
       source: lead?.source || 'Website',
+      status: lead?.status || 'New',
       courseInterested: lead?.courseInterested?._id || '',
+      assignedCounselor: lead?.assignedCounselor || '',
       notes: lead?.notes || '',
     });
     setShowEditModal(true);
@@ -500,7 +523,7 @@ export default function LeadDetail() {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 8 }}
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="bg-white rounded-2xl w-full max-w-lg mx-4 shadow-modal flex flex-col max-h-[90vh]"
+                className="bg-white rounded-2xl w-full max-w-2xl mx-4 shadow-modal flex flex-col max-h-[90vh]"
                 onClick={e => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
@@ -518,6 +541,29 @@ export default function LeadDetail() {
                       <Input value={editLead.mobile} onChange={e => setEditLead(p => ({ ...p, mobile: e.target.value }))} required />
                     </div>
                     <div>
+                      <label className="text-sm font-medium">WhatsApp</label>
+                      <Input value={editLead.whatsapp} onChange={e => setEditLead(p => ({ ...p, whatsapp: e.target.value }))} placeholder="Same as mobile if blank" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Email</label>
+                      <Input type="email" value={editLead.email} onChange={e => setEditLead(p => ({ ...p, email: e.target.value }))} placeholder="name@example.com" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Gender</label>
+                      <Select value={editLead.gender} onChange={e => setEditLead(p => ({ ...p, gender: e.target.value }))}>
+                        <option value="">Not specified</option>
+                        {['Male', 'Female', 'Other'].map(g => <option key={g} value={g}>{g}</option>)}
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Education</label>
+                      <Input value={editLead.education} onChange={e => setEditLead(p => ({ ...p, education: e.target.value }))} placeholder="e.g. B.Com" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">City</label>
+                      <Input value={editLead.city} onChange={e => setEditLead(p => ({ ...p, city: e.target.value }))} placeholder="e.g. Mumbai" />
+                    </div>
+                    <div>
                       <label className="text-sm font-medium">Source</label>
                       <Select value={editLead.source} onChange={e => setEditLead(p => ({ ...p, source: e.target.value }))}>
                         {['Website', 'Walk-In', 'WhatsApp', 'Facebook', 'Instagram', 'Google Ads', 'Referral', 'JustDial', 'Other'].map(s =>
@@ -526,12 +572,12 @@ export default function LeadDetail() {
                       </Select>
                     </div>
                     <div>
-                      <label className="text-sm font-medium">Email</label>
-                      <Input value={editLead.email} onChange={e => setEditLead(p => ({ ...p, email: e.target.value }))} />
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium">WhatsApp</label>
-                      <Input value={editLead.whatsapp} onChange={e => setEditLead(p => ({ ...p, whatsapp: e.target.value }))} />
+                      <label className="text-sm font-medium">Status</label>
+                      <Select value={editLead.status} onChange={e => setEditLead(p => ({ ...p, status: e.target.value }))}>
+                        {statusList.includes(editLead.status) || !editLead.status
+                          ? statusList.map(s => <option key={s} value={s}>{s}</option>)
+                          : [editLead.status, ...statusList].map(s => <option key={s} value={s}>{s}</option>)}
+                      </Select>
                     </div>
                     <div className="col-span-2">
                       <label className="text-sm font-medium">Course Interested</label>
@@ -539,6 +585,10 @@ export default function LeadDetail() {
                         <option value="">Select course</option>
                         {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
                       </Select>
+                    </div>
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium">Assigned Counselor</label>
+                      <Input value={editLead.assignedCounselor} onChange={e => setEditLead(p => ({ ...p, assignedCounselor: e.target.value }))} placeholder="Counselor name" />
                     </div>
                     <div className="col-span-2">
                       <label className="text-sm font-medium">Notes</label>

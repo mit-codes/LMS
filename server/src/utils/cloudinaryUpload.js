@@ -57,3 +57,22 @@ export const uploadBuffer = (buffer, options = {}) => {
     stream.end(buffer);
   });
 };
+
+/**
+ * Delete a Cloudinary asset by public id. Never throws: deletion is best-effort
+ * and must not fail the surrounding request. Returns true when deleted.
+ */
+export const destroyCloudinaryAsset = async (publicId, resourceType = 'image') => {
+  if (!publicId) return false;
+  try {
+    const safeId = assertSafeCloudinaryParam('public_id', publicId);
+    const result = await cloudinary.uploader.destroy(safeId, {
+      resource_type: resourceType,
+      invalidate: true,
+    });
+    return result?.result === 'ok' || result?.result === 'not found';
+  } catch (err) {
+    console.error('[CLOUDINARY DESTROY ERROR]', publicId, err?.message || err);
+    return false;
+  }
+};

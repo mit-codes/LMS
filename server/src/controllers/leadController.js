@@ -66,14 +66,27 @@ const getLeadById = asyncHandler(async (req, res) => {
   return successResponse(res, "Lead fetched successfully", lead);
 });
 
+const OPTIONAL_LEAD_TEXT_FIELDS = [
+  'whatsapp', 'email', 'gender', 'education', 'city',
+  'courseInterested', 'assignedCounselor', 'notes',
+];
+
+const trimValue = (value) => (typeof value === 'string' ? value.trim() : value);
+
 const createLead = asyncHandler(async (req, res) => {
-  const { name, mobile, source, courseInterested } = req.body;
+  const name = trimValue(req.body.name);
+  const mobile = trimValue(req.body.mobile);
+  const source = trimValue(req.body.source);
+  const courseInterested = trimValue(req.body.courseInterested);
 
   if (!name || !mobile || !source) {
     return errorResponse(res, "Name, mobile, and source are required", "VALIDATION_ERROR", 400);
   }
 
   if (courseInterested) {
+    if (!mongoose.isValidObjectId(courseInterested)) {
+      return errorResponse(res, "Invalid course selected", "VALIDATION_ERROR", 400);
+    }
     const course = await Course.findById(courseInterested);
     if (!course || course.status === "Archived") {
       return errorResponse(res, "Invalid course selected", "VALIDATION_ERROR", 400);
@@ -93,9 +106,13 @@ const createLead = asyncHandler(async (req, res) => {
   }
 
   const leadData = { name, mobile, source };
-  ['whatsapp', 'email', 'gender', 'education', 'city', 'courseInterested', 'assignedCounselor', 'notes', 'status'].forEach(f => {
-    if (req.body[f] !== undefined) leadData[f] = req.body[f];
+  OPTIONAL_LEAD_TEXT_FIELDS.forEach((field) => {
+    const value = trimValue(req.body[field]);
+    if (value !== undefined && value !== '') {
+      leadData[field] = value;
+    }
   });
+  if (req.body.status !== undefined) leadData.status = req.body.status;
 
   const lead = await Lead.create(leadData);
 
@@ -110,26 +127,102 @@ const createLead = asyncHandler(async (req, res) => {
 });
 
 const updateLead = asyncHandler(async (req, res) => {
-  const allowedFields = [
-    'name', 'mobile', 'whatsapp', 'email', 'gender', 'education', 'city',
-    'courseInterested', 'source', 'status', 'assignedCounselor', 'notes',
-  ];
-
-  const updateData = {};
-  allowedFields.forEach(f => {
-    if (req.body[f] !== undefined) updateData[f] = req.body[f];
-  });
-
-  const lead = await Lead.findByIdAndUpdate(req.params.id, updateData, {
-    new: true,
-    runValidators: true,
-  });
+  const lead = await Lead.findById(req.params.id);
 
   if (!lead || lead.status === "Deleted") {
     return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
   }
 
-  return successResponse(res, "Lead updated successfully", lead);
+  const allowedFields = [
+    'name', 'mobile', 'whatsapp', 'email', 'gender', 'education', 'city',
+    'courseInterested', 'source', 'status', 'assignedCounselor', 'notes',
+  ];
+
+  // Empty values for optional fields mean "clear this field" — use $unset so
+  // Mongoose does not try to cast "" to an ObjectId/enum.
+  const optionalTextFields = new Set([
+    'whatsapp', 'email', 'gender', 'education', 'city',
+    'courseInterested', 'assignedCounselor', 'notes',
+  ]);
+
+  const setData = {};
+  const unsetData = {};
+
+  for (const field of allowedFields) {
+    if (req.body[field] === undefined) continue;
+
+    const value = trimValue(req.body[field]);
+
+    if (optionalTextFields.has(field) && value === '') {
+      unsetData[field] = 1;
+      continue;
+    }
+
+    if (field === 'name' && value === '') {
+      return errorResponse(res, "Name cannot be empty", "VALIDATION_ERROR", 400);
+    }
+    if (field === 'mobile' && value === '') {
+      return errorResponse(res, "Mobile cannot be empty", "VALIDATION_ERROR", 400);
+    }
+    if (field === 'source' && value === '') {
+      return errorResponse(res, "Source cannot be empty", "VALIDATION_ERROR", 400);
+    }
+    if (field === 'status' && value === '') {
+      continue;
+    }
+
+    setData[field] = value;
+  }
+
+  if (setData.mobile && setData.mobile !== lead.mobile) {
+    const existingLead = await Lead.findOne({
+      _id: { $ne: lead._id },
+      mobile: setData.mobile,
+      isConverted: false,
+      status: { $ne: "Deleted" },
+    });
+    if (existingLead) {
+      return errorResponse(res, "A lead with this mobile number already exists", "DUPLICATE", 400);
+    }
+
+    const existingStudent = await Student.findOne({ mobile: setData.mobile });
+    if (existingStudent) {
+      return errorResponse(res, "A student with this mobile number already exists", "DUPLICATE", 400);
+    }
+  }
+
+  if (setData.courseInterested) {
+    if (!mongoose.isValidObjectId(setData.courseInterested)) {
+      return errorResponse(res, "Invalid course selected", "VALIDATION_ERROR", 400);
+    }
+    const course = await Course.findById(setData.courseInterested);
+    if (!course || course.status === "Archived") {
+      return errorResponse(res, "Invalid course selected", "VALIDATION_ERROR", 400);
+    }
+  }
+
+  if (setData.email) {
+    setData.email = setData.email.toLowerCase();
+  }
+
+  const update = {};
+  if (Object.keys(setData).length > 0) update.$set = setData;
+  if (Object.keys(unsetData).length > 0) update.$unset = unsetData;
+
+  if (Object.keys(update).length === 0) {
+    return successResponse(res, "No changes to update", lead);
+  }
+
+  const updatedLead = await Lead.findByIdAndUpdate(req.params.id, update, {
+    new: true,
+    runValidators: true,
+  });
+
+  if (!updatedLead || updatedLead.status === "Deleted") {
+    return errorResponse(res, "Lead not found", "NOT_FOUND", 404);
+  }
+
+  return successResponse(res, "Lead updated successfully", updatedLead);
 });
 
 const addFollowUp = asyncHandler(async (req, res) => {

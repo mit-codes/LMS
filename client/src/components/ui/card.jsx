@@ -4,8 +4,8 @@ function Card({ className, hover = false, ...props }) {
   return (
     <div
       className={cn(
-        "rounded-2xl bg-white shadow-card transition-all duration-300 ease-apple",
-        hover && "hover:shadow-card-hover hover:-translate-y-0.5 cursor-pointer",
+        "rounded-2xl bg-white text-slate-900 border border-slate-200/80 shadow-card transition-all duration-300 ease-apple",
+        hover && "hover:shadow-card-hover hover:-translate-y-0.5 hover:border-amber-400/50 cursor-pointer",
         className
       )}
       {...props}

@@ -199,7 +199,7 @@ export default function BatchDetail() {
           <Pencil className="w-4 h-4 mr-1" /> Edit Batch
         </Button>
         <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setDeletingBatch(batch)}>
-          <Trash2 className="w-4 h-4 mr-1" /> Delete
+          <Trash2 className="w-4 h-4 mr-1" /> Cancel Batch
         </Button>
       </div>
 
@@ -406,7 +406,7 @@ export default function BatchDetail() {
                           checked={isCovered}
                           disabled={updateProgressMutation.isPending}
                           onChange={() => requestConceptToggle(conceptKey, concept.name, isCovered)}
-                          className="w-4 h-4 rounded border-border accent-[#235347] focus:ring-[#235347]/20 cursor-pointer"
+                          className="w-4 h-4 rounded border-border accent-amber-500 focus:ring-amber-500/20 cursor-pointer"
                         />
                         <span>{index + 1}. {concept.name}</span>
                       </label>
@@ -616,7 +616,7 @@ export default function BatchDetail() {
             className="bg-white/95 backdrop-blur-xl rounded-3xl p-6 w-full max-w-sm shadow-2xl border border-white/40 text-center animate-scale-in"
             onClick={e => e.stopPropagation()}
           >
-            <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4 ${toggleConfirm.isCovered ? 'bg-amber-100 text-amber-600' : 'bg-[#daf1de] text-[#235347]'
+            <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4 ${toggleConfirm.isCovered ? 'bg-amber-100 text-amber-600' : 'bg-amber-100 text-amber-700'
               }`}>
               {toggleConfirm.isCovered ? (
                 <AlertCircle className="w-7 h-7" />
@@ -646,7 +646,7 @@ export default function BatchDetail() {
                 type="button"
                 className={`flex-1 rounded-full font-medium shadow-md transition-all ${toggleConfirm.isCovered
                   ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                  : 'bg-[#235347] hover:bg-[#163832] text-white'
+                  : 'bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold'
                   }`}
                 onClick={confirmConceptToggle}
                 disabled={updateProgressMutation.isPending}
@@ -663,9 +663,9 @@ export default function BatchDetail() {
       <ConfirmDialog
         open={!!deletingBatch}
         onOpenChange={(open) => { if (!open) setDeletingBatch(null); }}
-        title="Delete Batch"
-        description={<>Are you sure you want to delete <strong>{deletingBatch?.name}</strong>? This will unenroll all students and cannot be undone.</>}
-        confirmLabel="Delete"
+        title="Cancel Batch"
+        description={<>Are you sure you want to cancel <strong>{deletingBatch?.name}</strong>? This action cannot be undone.</>}
+        confirmLabel="Cancel Batch"
         variant="destructive"
         icon={Trash2}
         onConfirm={() => deleteMutation.mutate(deletingBatch._id)}

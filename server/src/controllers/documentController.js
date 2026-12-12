@@ -10,11 +10,15 @@ export const uploadDocument = asyncHandler(async (req, res) => {
   const student = await Student.findById(req.params.id);
   if (!student) return errorResponse(res, 'Student not found', 'NOT_FOUND', 404);
 
+  const fileUrl = `/uploads/${req.file.filename}`;
   student.documents.push({
     docType: docType.trim(),
-    url: `/uploads/${req.file.filename}`,
+    url: fileUrl,
     uploadedAt: new Date(),
   });
+  if (docType.trim() === 'Photo') {
+    student.photo = fileUrl;
+  }
   await student.save();
 
   return successResponse(res, 'Document uploaded', student.documents);
