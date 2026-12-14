@@ -1,0 +1,20 @@
+services:
+  api:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    env_file:
+      - ./server/.env
+    restart: unless-stopped
+    expose:
+      - "5000"
+
+  web:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    depends_on:
+      - api
+    restart: unless-stopped
+    ports:
+      - "80:80"
