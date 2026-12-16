@@ -18,3 +18,5 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
+    volumes:
+      - /var/lib/toptel-certbot/www:/var/www/certbot:ro
