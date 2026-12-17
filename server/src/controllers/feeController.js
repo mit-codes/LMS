@@ -160,7 +160,7 @@ const recordPayment = asyncHandler(async (req, res) => {
   const receiptNo = await generateReceiptNo();
   const student = await Student.findById(studentId)
     .populate("courseId", "name")
-    .select('userId name studentId courseId');
+    .select('userId name studentId mobile courseId');
 
   // Generate and Upload Receipt before starting DB transaction to avoid long-running transactions
   let receiptUrl = "";
@@ -168,6 +168,7 @@ const recordPayment = asyncHandler(async (req, res) => {
     const pdfBuffer = await generateReceiptPDF({
       receiptNo,
       studentName: student.name,
+      mobile: student.mobile,
       studentId: student.studentId,
       courseName: student.courseId?.name || "N/A",
       amount,
@@ -296,6 +297,7 @@ const downloadReceipt = asyncHandler(async (req, res) => {
     const pdfBuffer = await generateReceiptPDF({
       receiptNo: payment.receiptNo,
       studentName: student.name,
+      mobile: student.mobile,
       studentId: student.studentId,
       courseName: student.courseId?.name || "N/A",
       amount: payment.amount,

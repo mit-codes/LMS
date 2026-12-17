@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import nodemailer from 'nodemailer';
 
 const hasSmtpConfig = Boolean(
@@ -39,64 +40,51 @@ export const verifyEmailTransport = async () => {
   }
 };
 
-const getHtmlTemplate = (title, content, actionUrl, actionText) => `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; background-color: #f4f4f4;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
-    <tr>
-      <td style="background: linear-gradient(135deg, #1e3a5f 0%, #2d5a8a 100%); padding: 40px 30px; text-align: center;">
-        <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 600; letter-spacing: -0.5px;">Toptel Skill Academy</h1>
-        <p style="margin: 12px 0 0; color: rgba(255,255,255,0.85); font-size: 14px;">Institute Management System</p>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding: 40px 30px;">
-        <h2 style="margin: 0 0 20px; color: #1e3a5f; font-size: 22px; font-weight: 600;">${title}</h2>
-        <div style="color: #444444; font-size: 16px; line-height: 1.6;">
-          ${content}
-        </div>
-        ${actionUrl && actionText ? `
-        <div style="text-align: center; margin: 36px 0;">
-          <a href="${actionUrl}" style="display: inline-block; background: linear-gradient(135deg, #1e3a5f 0%, #2d5a8a 100%); color: #ffffff; text-decoration: none; padding: 16px 36px; border-radius: 8px; font-size: 16px; font-weight: 600; box-shadow: 0 4px 14px rgba(30, 58, 95, 0.3);">
-            ${actionText}
-          </a>
-        </div>
-        ` : ''}
-        <hr style="border: none; border-top: 1px solid #e8e8e8; margin: 32px 0;">
-        <p style="margin: 0; color: #888888; font-size: 13px; line-height: 1.5;">
-          If you didn't request this, please ignore this email or contact support if you have concerns.<br>
-          This link will expire in 15 minutes for security reasons.
-        </p>
-      </td>
-    </tr>
-    <tr>
-      <td style="background-color: #f8f9fa; padding: 24px 30px; text-align: center; border-top: 1px solid #e8e8e8;">
-        <p style="margin: 0; color: #888888; font-size: 12px;">
-          © ${new Date().getFullYear()} Toptel Skill Academy. All rights reserved.
-        </p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`;
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+
+export function renderEmail({ title, content, actionUrl, actionText }) {
+  const url = actionUrl && /^https?:\/\//i.test(actionUrl) ? escapeHtml(actionUrl) : '';
+  const text = [title, content, url && actionText + ' — ' + actionUrl, 'Toptel Multimedia']
+    .filter(Boolean).join('\n\n');
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHtml(title)}</title></head>
+<body style="margin:0;background:#faf7ed;color:#0d1c2e;font-family:Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:6px solid #f1d429">
+<tr><td align="center" style="padding:16px 0;font-size:10px;font-weight:bold">AN ISO 9001:2015 CERTIFIED INSTITUTE<br><br>
+<img width="176" alt="Toptel Multimedia" src="cid:toptel-logo"></td></tr>
+<tr><td align="center" bgcolor="#292b27" style="padding:16px;color:#fff;font-size:19px;letter-spacing:1px;font-weight:bold">ACCOUNT SECURITY</td></tr>
+<tr><td style="padding:32px 7% 24px">
+<h1 style="font-size:28px;line-height:34px;letter-spacing:-.7px;margin:12px 0 22px">${escapeHtml(title)}</h1>
+<div style="color:#414753;font-size:16px;line-height:25px">${escapeHtml(content).replace(/\n/g,'<br>')}</div>
+${url ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:26px 0"><tr>
+<td bgcolor="#f1d429" style="border-radius:5px"><a href="${url}" style="display:inline-block;padding:16px 24px;color:#292b27;text-decoration:none;font-size:16px;font-weight:bold">${escapeHtml(actionText)} &nbsp; &#8594;</a></td>
+</tr></table>
+<div style="padding:16px;background:#faf7ed;border-radius:10px;color:#233144;font-size:14px;line-height:22px">
+If you didn’t request this change, you can ignore this email. Your password will stay the same.</div>
+<p style="margin:24px 0 6px;font-size:13px;color:#475c75">If the button doesn’t work, copy this link into your browser.</p>
+<a style="display:block;font-size:13px;line-height:20px;color:#292b27;word-break:break-all;overflow-wrap:anywhere" href="${url}">${url}</a>` : ''}
+</td></tr><tr><td align="center" bgcolor="#f1d429" style="padding:18px 8px;font-size:14px;line-height:22px">
+<strong>Sarthana</strong> &nbsp; <a style="color:#292b27" href="tel:+919099009026">+91 90990 09026</a><br>
+<strong>Yogichowk</strong> &nbsp; <a style="color:#292b27" href="tel:+919904600063">+91 99046 00063</a><br>
+<strong>www.toptelmultimedia.in</strong></td></tr>
+</table></td></tr></table></body></html>`;
+  return { html, text };
+}
 
 export const sendEmail = async ({ to, subject, title, content, actionUrl, actionText }) => {
-  const html = getHtmlTemplate(title, content, actionUrl, actionText);
-  const textContent = content.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  const { html, text: textContent } = renderEmail({ title, content, actionUrl, actionText });
 
   const mailOptions = {
-    from: `"${process.env.FROM_NAME || 'Toptel Skill Academy'}" <${process.env.FROM_EMAIL || process.env.SMTP_USER}>`,
+    from: `"${process.env.FROM_NAME || 'Toptel Multimedia'}" <${process.env.FROM_EMAIL || process.env.SMTP_USER}>`,
     to,
     subject,
     text: textContent,
     html,
+    attachments: [{ filename: 'toptel.png', cid: 'toptel-logo', path: fileURLToPath(new URL('./toptel.png', import.meta.url)) }],
   };
 
   const hasSmtpConfig = process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS;
@@ -133,13 +121,13 @@ export const sendEmail = async ({ to, subject, title, content, actionUrl, action
   }
 };
 
-export const sendPasswordResetEmail = async (email, resetUrl, userName) => {
-  return sendEmail({
-    to: email,
-    subject: 'Password Reset Request - Toptel Skill Academy',
-    title: 'Reset Your Password',
-    content: `Hello ${userName || 'there'},<br><br>We received a request to reset your password. Click the button below to create a new password:<br><br>If the button doesn't work, copy and paste this link into your browser:<br><code style="background: #f4f4f4; padding: 8px 12px; border-radius: 4px; font-size: 13px; color: #666; display: block; margin: 12px 0; word-break: break-all;">${resetUrl}</code>`,
+export const resetMessage = (resetUrl, userName) => ({
+    subject: 'Password Reset Request - Toptel Multimedia',
+    title: 'Reset your password',
+    content: `Hello ${userName || 'there'},\n\nUse the link below to choose a new password for your Toptel account. The link expires in 15 minutes. Please keep it private.`,
     actionUrl: resetUrl,
-    actionText: 'Reset Password',
-  });
-};
+    actionText: 'Choose a new password',
+});
+
+export const sendPasswordResetEmail = (to, resetUrl, userName) =>
+  sendEmail({ to, ...resetMessage(resetUrl, userName) });
