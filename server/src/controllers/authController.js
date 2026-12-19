@@ -170,7 +170,8 @@ const resolveAccount = async (identifier) => {
 };
 
 const forgotPassword = asyncHandler(async (req, res) => {
-  const identifier = req.body.identifier || req.body.email;
+  const input = req.body.identifier || req.body.email;
+  const identifier = typeof input === "string" ? input.trim() : "";
 
   if (!identifier) {
     return errorResponse(res, "Please provide your email or Student ID", "VALIDATION_ERROR", 400);
@@ -178,16 +179,19 @@ const forgotPassword = asyncHandler(async (req, res) => {
 
   const genericMessage = "If an account with that email or Student ID exists, a reset link has been sent";
 
+  const unregisteredMessage = identifier.includes("@")
+    ? "This email is not registered for portal access."
+    : "This Student ID is not registered for portal access.";
   const { user, student } = await resolveAccount(identifier);
 
   if (!user) {
-    return successResponse(res, genericMessage);
+    return errorResponse(res, unregisteredMessage, "ACCOUNT_NOT_REGISTERED", 404);
   }
 
   // Rate limit repeated requests per account (60 seconds).
   const freshUser = await User.findById(user._id).select('+lastPasswordResetRequestAt');
   if (!freshUser) {
-    return successResponse(res, genericMessage);
+    return errorResponse(res, unregisteredMessage, "ACCOUNT_NOT_REGISTERED", 404);
   }
   if (
     freshUser?.lastPasswordResetRequestAt &&
@@ -227,11 +231,12 @@ const forgotPassword = asyncHandler(async (req, res) => {
   try {
     await sendPasswordResetEmail(deliveryEmail, resetUrl, freshUser.name);
   } catch (error) {
-    // Never leak delivery failures or whether the account exists.
+    // Keep delivery failure details in the server logs.
     console.error(`[FORGOT PASSWORD] Failed to send reset email to ${deliveryEmail}:`, error.message);
+    return successResponse(res, genericMessage);
   }
 
-  return successResponse(res, genericMessage);
+  return successResponse(res, "A password reset link has been sent to your registered email.");
 });
 
 const validateResetToken = asyncHandler(async (req, res) => {

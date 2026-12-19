@@ -12,6 +12,13 @@ import { successResponse, errorResponse, listResponse } from '../utils/apiRespon
 import { notifyStudent, notifyAdmins } from '../utils/createNotification.js';
 
 const isDeliverableReceiptUrl = (url) => url?.includes('/image/upload/') && url.includes('/s--');
+const payableStatuses = ["Pending", "Overdue"];
+
+const findNextPayableInstallment = (studentId) => Installment.findOne({
+  studentId,
+  status: { $in: payableStatuses },
+  amount: { $gt: 0 },
+}).sort({ installmentNumber: 1, _id: 1 });
 
 const getSignedReceiptUrl = (uploadResult) => cloudinary.url(uploadResult.public_id, {
   resource_type: 'image',
@@ -132,6 +139,15 @@ const getOverdueFees = asyncHandler(async (req, res) => {
   return listResponse(res, "Overdue fees fetched successfully", installmentsWithOverdue, total, pageNum, limitNum);
 });
 
+const getNextPayableInstallment = asyncHandler(async (req, res) => {
+  const installment = await findNextPayableInstallment(req.params.studentId);
+  if (!installment) {
+    return errorResponse(res, "This student has no unpaid installments", "NOT_FOUND", 404);
+  }
+
+  return successResponse(res, "Next payable installment fetched", installment);
+});
+
 const recordPayment = asyncHandler(async (req, res) => {
   const { studentId, installmentId, amount, paymentDate, paymentMode, referenceNo, notes } = req.body;
 
@@ -155,6 +171,14 @@ const recordPayment = asyncHandler(async (req, res) => {
 
   if (installment.studentId.toString() !== studentId) {
     return errorResponse(res, "Installment does not belong to this student", "VALIDATION_ERROR", 400);
+  }
+
+  const nextPayable = await findNextPayableInstallment(studentId);
+  if (!nextPayable) {
+    return errorResponse(res, "This student has no unpaid installments", "NOT_FOUND", 404);
+  }
+  if (!nextPayable._id.equals(installment._id)) {
+    return errorResponse(res, `Settle installment #${nextPayable.installmentNumber} first.`, "PAYMENT_OUT_OF_ORDER", 409);
   }
 
   const receiptNo = await generateReceiptNo();
@@ -191,84 +215,76 @@ const recordPayment = asyncHandler(async (req, res) => {
   }
 
   const session = await mongoose.startSession();
-  session.startTransaction();
-
+  let payment;
   try {
-    const payment = await Payment.create([{
-      studentId,
-      installmentId,
-      feeStructureId: installment.feeStructureId,
-      amount,
-      paymentDate: new Date(paymentDate),
-      paymentMode,
-      referenceNo,
-      receiptNo,
-      receiptUrl,
-      notes,
-      recordedBy: req.user.name,
-    }], { session });
-
-    // Overpayment / underpayment adjustment
-    const installmentAmount = installment.amount;
-    const paidAmount = amount;
-    const difference = paidAmount - installmentAmount;
-
-    if (difference > 0) {
-      // Overpayment: apply excess to next pending installment (lowest installmentNumber > current)
-      const nextInstallment = await Installment.findOne({
-        studentId,
-        status: "Pending",
-        installmentNumber: { $gt: installment.installmentNumber },
-      }).sort({ installmentNumber: 1 }).session(session);
-
-      if (nextInstallment) {
-        nextInstallment.amount = Math.max(0, nextInstallment.amount - difference);
-        await nextInstallment.save({ session });
+    payment = await session.withTransaction(async () => {
+      const payable = await findNextPayableInstallment(studentId).session(session);
+      if (!payable?._id.equals(installment._id) || payable.amount !== installment.amount) {
+        return null;
       }
-    } else if (difference < 0) {
-      // Underpayment: add shortfall to next pending installment
-      const nextInstallment = await Installment.findOne({
+
+      payable.status = "Paid";
+      payable.paidAt = new Date();
+      payable.paidAmount = amount;
+      await payable.save({ session });
+
+      const [recordedPayment] = await Payment.create([{
         studentId,
-        status: "Pending",
-        installmentNumber: { $gt: installment.installmentNumber },
-      }).sort({ installmentNumber: 1 }).session(session);
+        installmentId,
+        feeStructureId: payable.feeStructureId,
+        amount,
+        paymentDate: new Date(paymentDate),
+        paymentMode,
+        referenceNo,
+        receiptNo,
+        receiptUrl,
+        notes,
+        recordedBy: req.user.name,
+      }], { session });
 
-      if (nextInstallment) {
-        nextInstallment.amount = nextInstallment.amount + Math.abs(difference);
-        await nextInstallment.save({ session });
+      const difference = amount - payable.amount;
+      if (difference !== 0) {
+        const nextInstallment = await Installment.findOne({
+          studentId,
+          status: "Pending",
+          installmentNumber: { $gt: payable.installmentNumber },
+        }).sort({ installmentNumber: 1 }).session(session);
+
+        if (nextInstallment) {
+          nextInstallment.amount = Math.max(0, nextInstallment.amount - difference);
+          await nextInstallment.save({ session });
+        }
       }
-    }
 
-    await Installment.findByIdAndUpdate(installmentId, { status: "Paid", paidAt: new Date(), paidAmount: amount }, { session });
-
-    await FeeStructure.findByIdAndUpdate(installment.feeStructureId, {
-      $inc: { amountPaid: amount, amountPending: -amount },
-    }, { session });
-
-    if (student?.userId) {
-      notifyStudent(student.userId, {
-        title: 'Payment Received',
-        message: `₹${amount} received — Installment #${installment.installmentNumber} marked as Paid`,
-        type: 'fee',
-        link: '/student/fees',
-      }).catch((err) => console.error('[NOTIFICATION ERROR] Payment notification to student failed:', err.message));
-    }
-    notifyAdmins({
-      title: 'Payment Recorded',
-      message: `₹${amount} received from ${student?.name || 'Student'} — Receipt #${receiptNo}`,
-      type: 'fee',
-      link: `/admin/fees?studentId=${studentId}`,
-    }).catch((err) => console.error('[NOTIFICATION ERROR] Payment notification to admins failed:', err.message));
-
-    await session.commitTransaction();
-    session.endSession();
-
-    return successResponse(res, "Payment recorded successfully", { payment: payment[0], receiptUrl }, 201);
-  } catch (err) {
-    await session.abortTransaction();
-    session.endSession();
-    throw err;
+      await FeeStructure.findByIdAndUpdate(payable.feeStructureId, {
+        $inc: { amountPaid: amount, amountPending: -amount },
+      }, { session });
+      return recordedPayment;
+    });
+  } finally {
+    await session.endSession();
   }
+
+  if (!payment) {
+    return errorResponse(res, "This student's payable installment changed. Reopen the payment form to review it.", "PAYMENT_INSTALLMENT_CHANGED", 409);
+  }
+
+  if (student?.userId) {
+    notifyStudent(student.userId, {
+      title: 'Payment Received',
+      message: `₹${amount} received — Installment #${installment.installmentNumber} marked as Paid`,
+      type: 'fee',
+      link: '/student/fees',
+    }).catch((err) => console.error('[NOTIFICATION ERROR] Payment notification to student failed:', err.message));
+  }
+  notifyAdmins({
+    title: 'Payment Recorded',
+    message: `₹${amount} received from ${student?.name || 'Student'} — Receipt #${receiptNo}`,
+    type: 'fee',
+    link: `/admin/fees?studentId=${studentId}`,
+  }).catch((err) => console.error('[NOTIFICATION ERROR] Payment notification to admins failed:', err.message));
+
+  return successResponse(res, "Payment recorded successfully", { payment, receiptUrl }, 201);
 });
 
 const downloadReceipt = asyncHandler(async (req, res) => {
@@ -632,6 +648,7 @@ export {
   getStudentFees,
   getPendingFees,
   getOverdueFees,
+  getNextPayableInstallment,
   recordPayment,
   waiveInstallment,
   extendInstallmentDueDate,

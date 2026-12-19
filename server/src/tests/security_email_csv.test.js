@@ -28,6 +28,18 @@ describe('Security Headers', () => {
 });
 
 describe('Email Integration', () => {
+  it.each([
+    ['unknown@example.com', 'This email is not registered for portal access.'],
+    ['TSA-2025-999', 'This Student ID is not registered for portal access.'],
+  ])('reports an unregistered reset identifier %s', async (identifier, message) => {
+    const res = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ identifier });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.body).toEqual({ success: false, error: 'ACCOUNT_NOT_REGISTERED', message });
+  });
+
   it('should trigger email sending for forgot password', async () => {
     const user = new User({
       name: 'Test User',

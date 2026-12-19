@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, GraduationCap, ArrowRight, Sparkles, Mail, Lock, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useAuthStore from '@/store/authStore';
-import api from '@/lib/api';
+import api, { getErrorMessage } from '@/lib/api';
 import toast from 'react-hot-toast';
 
 export default function LoginPage() {
@@ -42,11 +42,11 @@ export default function LoginPage() {
     setIsSubmittingForgot(true);
     try {
       const response = await api.post('/auth/forgot-password', { identifier: forgotEmail.trim() });
-      toast.success(response.data?.message || 'If the account exists, a reset link has been sent.');
+      toast.success(response.message);
       setShowForgotPasswordModal(false);
       setForgotEmail('');
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Failed to send reset email. Please try again.');
+      toast.error(getErrorMessage(err));
     } finally {
       setIsSubmittingForgot(false);
     }

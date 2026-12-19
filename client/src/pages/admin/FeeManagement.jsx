@@ -55,6 +55,28 @@ export default function FeeManagement() {
     queryFn: () => api.get('/fees/revenue').then(r => r.data),
   });
 
+  const openPaymentMutation = useMutation({
+    mutationFn: (inst) => api.get(`/fees/student/${inst.studentId._id}/payment-installment`),
+    onSuccess: ({ data: payable }, inst) => {
+      setSelectedInstallment({
+        ...payable,
+        studentId: inst.studentId,
+        requestedInstallmentId: inst._id,
+      });
+      setPaymentData({
+        amount: payable.amount.toString(),
+        paymentDate: new Date().toISOString().split('T')[0],
+        paymentMode: 'Cash',
+        referenceNo: '',
+        notes: '',
+      });
+      setWaiveType('none');
+      setWaiveAmountInput('');
+      setShowPaymentModal(true);
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
   const recordPaymentMutation = useMutation({
     mutationFn: (data) => api.post('/fees/payment', data),
     onSuccess: () => {
@@ -68,7 +90,15 @@ export default function FeeManagement() {
       setSelectedInstallment(null);
       setPaymentData({ amount: '', paymentDate: new Date().toISOString().split('T')[0], paymentMode: 'Cash', referenceNo: '', notes: '' });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => {
+      toast.error(getErrorMessage(err));
+      if (err.status === 409) {
+        setShowPaymentModal(false);
+        setSelectedInstallment(null);
+        queryClient.invalidateQueries({ queryKey: ['pending-fees'] });
+        queryClient.invalidateQueries({ queryKey: ['overdue-fees'] });
+      }
+    },
   });
 
   const waiveMutation = useMutation({
@@ -150,14 +180,6 @@ export default function FeeManagement() {
     }
     return () => { document.body.style.overflow = ''; };
   }, [showPaymentModal, showExtendModal]);
-
-  const openPaymentModal = (inst) => {
-    setSelectedInstallment(inst);
-    setPaymentData(prev => ({ ...prev, amount: inst.amount.toString() }));
-    setWaiveType('none');
-    setWaiveAmountInput('');
-    setShowPaymentModal(true);
-  };
 
   const openExtendModal = (inst) => {
     setSelectedExtendInstallment(inst);
@@ -391,9 +413,9 @@ export default function FeeManagement() {
                               <Calendar className="w-3.5 h-3.5 mr-1" />
                               Extend Date
                             </Button>
-                            <Button size="sm" onClick={() => openPaymentModal(inst)}>
+                            <Button size="sm" onClick={() => openPaymentMutation.mutate(inst)} disabled={!inst.studentId?._id || openPaymentMutation.isPending}>
                               <IndianRupee className="w-3.5 h-3.5 mr-1" />
-                              Record Payment
+                              {openPaymentMutation.isPending && openPaymentMutation.variables?._id === inst._id ? 'Opening…' : 'Record Payment'}
                             </Button>
                           </div>
                         </td>
@@ -449,6 +471,9 @@ export default function FeeManagement() {
                   <div className="p-4 rounded-xl bg-surface">
                     <p className="text-sm font-medium">{selectedInstallment.studentId?.name || 'Student'}</p>
                     <p className="text-xs text-muted-foreground">Installment #{selectedInstallment.installmentNumber} • Due: {new Date(selectedInstallment.dueDate).toLocaleDateString()} • Expected: {formatCurrency(selectedInstallment.amount)}</p>
+                    {selectedInstallment.requestedInstallmentId !== selectedInstallment._id && (
+                      <p className="mt-2 text-xs font-medium text-amber-700">This is the next installment to settle.</p>
+                    )}
                   </div>
 
                   {/* Waive checkboxes */}

@@ -70,6 +70,8 @@ export default function CRMInquiries() {
   const [page, setPage] = useState(1);
   const [showNewLeadModal, setShowNewLeadModal] = useState(false);
   const [newLead, setNewLead] = useState({ name: '', mobile: '', email: '', whatsapp: '', source: 'Website', courseInterested: '', notes: '' });
+  const [useMobileForWhatsApp, setUseMobileForWhatsApp] = useState(false);
+  const whatsappNumber = useMobileForWhatsApp ? newLead.mobile : newLead.whatsapp;
 
 
 
@@ -78,6 +80,7 @@ export default function CRMInquiries() {
   const closeNewLeadModal = () => {
     setShowNewLeadModal(false);
     setNewLead({ name: '', mobile: '', email: '', whatsapp: '', source: 'Website', courseInterested: '', notes: '' });
+    setUseMobileForWhatsApp(false);
   };
 
   const handleApplyFilters = () => {
@@ -107,8 +110,7 @@ export default function CRMInquiries() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       toast.success('Lead created successfully');
-      setShowNewLeadModal(false);
-      setNewLead({ name: '', mobile: '', email: '', whatsapp: '', source: 'Website', courseInterested: '', notes: '' });
+      closeNewLeadModal();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -119,7 +121,7 @@ export default function CRMInquiries() {
       toast.error('Name, mobile, email, and source are required');
       return;
     }
-    createLeadMutation.mutate(newLead);
+    createLeadMutation.mutate({ ...newLead, whatsapp: whatsappNumber });
   };
 
   const { data, isLoading } = useQuery({
@@ -435,8 +437,8 @@ export default function CRMInquiries() {
                         <Input value={newLead.name} onChange={e => setNewLead(p => ({ ...p, name: e.target.value }))} placeholder="Enter full name" required />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium mb-1.5">Mobile *</label>
-                        <Input value={newLead.mobile} onChange={e => setNewLead(p => ({ ...p, mobile: e.target.value }))} placeholder="98XXXXXXXX" required />
+                        <label htmlFor="new-inquiry-mobile" className="block text-sm font-medium mb-1.5">Mobile *</label>
+                        <Input id="new-inquiry-mobile" type="tel" value={newLead.mobile} onChange={e => setNewLead(p => ({ ...p, mobile: e.target.value }))} placeholder="98XXXXXXXX" required />
                       </div>
                       <div>
                         <label className="block text-sm font-medium mb-1.5">Source *</label>
@@ -457,8 +459,12 @@ export default function CRMInquiries() {
                         <Input type="email" value={newLead.email} onChange={e => setNewLead(p => ({ ...p, email: e.target.value }))} placeholder="email@example.com" required />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium mb-1.5">WhatsApp</label>
-                        <Input value={newLead.whatsapp} onChange={e => setNewLead(p => ({ ...p, whatsapp: e.target.value }))} placeholder="98XXXXXXXX" />
+                        <label htmlFor="new-inquiry-whatsapp" className="block text-sm font-medium mb-1.5">WhatsApp</label>
+                        <Input id="new-inquiry-whatsapp" type="tel" value={whatsappNumber} onChange={e => setNewLead(p => ({ ...p, whatsapp: e.target.value }))} placeholder="98XXXXXXXX" readOnly={useMobileForWhatsApp} />
+                        <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                          <input type="checkbox" checked={useMobileForWhatsApp} onChange={e => setUseMobileForWhatsApp(e.target.checked)} className="rounded" />
+                          Same as mobile number
+                        </label>
                       </div>
                       <div className="col-span-2">
                         <label className="block text-sm font-medium mb-1.5">Course Interested</label>
